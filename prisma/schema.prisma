@@ -1,0 +1,629 @@
+// Buna Laundry Management System - Prisma schema
+//
+// Database strategy
+// -----------------
+// * PostgreSQL 17 is the single target engine, for development and production.
+//   Local dev runs the portable cluster described in README (`npm run db:start`,
+//   port 5433). Production points DATABASE_URL at a managed/server instance and
+//   applies the committed migrations with `npx prisma migrate deploy`.
+// * All monetary values are stored as INTEGER rupiah (no decimals, no floats),
+//   so totals are exact. Quantity is a Float because laundry is weighed
+//   (e.g. 3.5 kg) - it is rounded to 2 decimals by the pricing engine.
+// * Status / role columns stay plain strings validated in the application layer
+//   (see src/lib/constants.ts) so a status can be added without a migration.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------- identity
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String // OWNER | ADMIN | CASHIER | OPERATOR | PARTNER
+  phone        String?
+  active       Boolean  @default(true)
+  partnerId    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  partner         Partner?                   @relation(fields: [partnerId], references: [id])
+  sessions        Session[]
+  ordersCreated   Order[]                    @relation("OrderCreatedBy")
+  statusChanges   OrderStatusHistory[]
+  payments        Payment[]
+  auditLogs       AuditLog[]
+  expenses        Expense[]
+  targets         RevenueTarget[]
+  intakeBatches   IntakeBatch[]              @relation("IntakeReceivedBy")
+  dispatchBatches DispatchBatch[]            @relation("DispatchHandedBy")
+  adjustments     ReconciliationAdjustment[]
+  invoices        Invoice[]
+  partnerInvoices PartnerInvoice[]
+  notifications   NotificationLog[]
+
+  @@index([partnerId])
+  @@index([role])
+}
+
+model Session {
+  id        String   @id // sha256 hash of the session token (raw token never stored)
+  userId    String
+  expiresAt DateTime
+  ip        String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+// ---------------------------------------------------------------- customers
+
+model Customer {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String
+  phone     String?
+  email     String?
+  address   String?
+  notes     String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orders Order[]
+
+  @@index([phone])
+  @@index([name])
+}
+
+// ---------------------------------------------------------------- partners
+
+model Partner {
+  id              String    @id @default(cuid())
+  code            String    @unique
+  name            String
+  picName         String?
+  phone           String?
+  email           String?
+  address         String?
+  category        String? // Hotel, Kos, Salon, Perusahaan, Reseller, ...
+  startDate       DateTime?
+  status          String    @default("ACTIVE") // ACTIVE | INACTIVE
+  notes           String?
+  paymentTermDays Int       @default(14)
+  creditLimit     Int       @default(0)
+  billingCycle    String    @default("MONTHLY") // PER_TRANSACTION | DAILY | WEEKLY | MONTHLY
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  users           User[]
+  priceList       PartnerServicePrice[]
+  orders          Order[]
+  intakeBatches   IntakeBatch[]
+  dispatchBatches DispatchBatch[]
+  invoices        PartnerInvoice[]
+  adjustments     ReconciliationAdjustment[]
+  notifications   NotificationLog[]
+
+  @@index([status])
+  @@index([name])
+}
+
+model PartnerServicePrice {
+  id        String   @id @default(cuid())
+  partnerId String
+  serviceId String
+  price     Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  partner Partner @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@unique([partnerId, serviceId])
+  @@index([serviceId])
+}
+
+// ---------------------------------------------------------------- catalogue
+
+model ItemCategory {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  unit      String   @default("pcs")
+  notes     String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  intakeItems   IntakeItem[]
+  dispatchItems DispatchItem[]
+  orderItems    OrderItem[]
+  adjustments   ReconciliationAdjustment[]
+}
+
+model Service {
+  id             String   @id @default(cuid())
+  code           String   @unique
+  name           String
+  category       String   @default("Cuci")
+  unit           String   @default("KG") // KG | PCS | PAIR | SET | METER
+  price          Int
+  estimatedHours Int      @default(48)
+  active         Boolean  @default(true)
+  description    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  partnerPrices PartnerServicePrice[]
+  orderItems    OrderItem[]
+
+  @@index([active])
+  @@index([category])
+}
+
+model Treatment {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  price       Int
+  description String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  orderItemTreatments OrderItemTreatment[]
+}
+
+// ---------------------------------------------------------------- orders
+
+model Order {
+  id              String    @id @default(cuid())
+  orderNo         String    @unique
+  type            String    @default("RETAIL") // RETAIL | PARTNER
+  customerId      String?
+  partnerId       String?
+  intakeBatchId   String?
+  status          String    @default("RECEIVED")
+  paymentStatus   String    @default("UNPAID") // UNPAID | PARTIAL | PAID | REFUNDED
+  receivedAt      DateTime  @default(now())
+  estimatedDoneAt DateTime?
+  completedAt     DateTime?
+  pickedUpAt      DateTime?
+
+  // pricing snapshot (server-calculated, never trusted from the browser)
+  subtotal             Int     @default(0)
+  itemDiscount         Int     @default(0)
+  discountType         String? // PERCENT | FIXED
+  discountValue        Int     @default(0)
+  discountAmount       Int     @default(0)
+  discountReason       String?
+  discountApprovedById String?
+  pickupFee            Int     @default(0)
+  deliveryFee          Int     @default(0)
+  additionalFee        Int     @default(0)
+  taxRate              Int     @default(0) // percent
+  taxAmount            Int     @default(0)
+  total                Int     @default(0)
+  paidAmount           Int     @default(0)
+  dueAmount            Int     @default(0)
+
+  notes         String?
+  internalNotes String?
+  cancelledAt   DateTime?
+  cancelReason  String?
+  createdById   String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  customer      Customer?             @relation(fields: [customerId], references: [id])
+  partner       Partner?              @relation(fields: [partnerId], references: [id])
+  intakeBatch   IntakeBatch?          @relation(fields: [intakeBatchId], references: [id])
+  createdBy     User                  @relation("OrderCreatedBy", fields: [createdById], references: [id])
+  items         OrderItem[]
+  statusHistory OrderStatusHistory[]
+  payments      Payment[]
+  invoice       Invoice?
+  invoiceLinks  PartnerInvoiceOrder[]
+  notifications NotificationLog[]
+
+  @@index([status])
+  @@index([paymentStatus])
+  @@index([receivedAt])
+  @@index([customerId])
+  @@index([partnerId])
+  @@index([partnerId, receivedAt])
+  @@index([type])
+}
+
+model OrderItem {
+  id          String  @id @default(cuid())
+  orderId     String
+  serviceId   String?
+  categoryId  String?
+  serviceName String
+  serviceUnit String
+  quantity    Float
+  unitPrice   Int
+  discount    Int     @default(0) // per-item discount (rupiah)
+  lineTotal   Int
+  // Berat timbangan baris ini (kg). Diisi dari intake partner supaya berat yang
+  // ditimbang saat barang masuk ikut terbawa ke pesanan dan invoice.
+  weightKg    Float?
+  note        String?
+
+  order      Order                @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  service    Service?             @relation(fields: [serviceId], references: [id])
+  category   ItemCategory?        @relation(fields: [categoryId], references: [id])
+  treatments OrderItemTreatment[]
+
+  @@index([orderId])
+  @@index([serviceId])
+}
+
+model OrderItemTreatment {
+  id          String  @id @default(cuid())
+  orderItemId String
+  treatmentId String?
+  name        String
+  price       Int
+  quantity    Int     @default(1)
+  total       Int
+
+  orderItem OrderItem  @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  treatment Treatment? @relation(fields: [treatmentId], references: [id])
+
+  @@index([orderItemId])
+}
+
+model OrderStatusHistory {
+  id          String   @id @default(cuid())
+  orderId     String
+  fromStatus  String?
+  toStatus    String
+  note        String?
+  changedById String
+  createdAt   DateTime @default(now())
+
+  order     Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  changedBy User  @relation(fields: [changedById], references: [id])
+
+  @@index([orderId])
+  @@index([createdAt])
+}
+
+// ---------------------------------------------------------------- money
+
+model Payment {
+  id               String   @id @default(cuid())
+  receiptNo        String   @unique
+  orderId          String?
+  partnerInvoiceId String?
+  type             String   @default("PAYMENT") // PAYMENT | REFUND
+  method           String   @default("CASH") // CASH | TRANSFER | QRIS | ...
+  amount           Int
+  reference        String?
+  note             String?
+  paidAt           DateTime @default(now())
+  receivedById     String
+  createdAt        DateTime @default(now())
+
+  // A payment belongs to exactly one order; deleting the order removes its
+  // receipts. App-level guards (src/lib/order-delete.ts) refuse to delete an
+  // order that still carries money, so this is a safety net for admin scripts.
+  order          Order?          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  partnerInvoice PartnerInvoice? @relation(fields: [partnerInvoiceId], references: [id])
+  receivedBy     User            @relation(fields: [receivedById], references: [id])
+
+  @@index([orderId])
+  @@index([partnerInvoiceId])
+  @@index([partnerInvoiceId, paidAt])
+  @@index([paidAt])
+}
+
+model Invoice {
+  id              String   @id @default(cuid())
+  invoiceNo       String   @unique
+  orderId         String   @unique
+  issuedAt        DateTime @default(now())
+  // immutable snapshot so historical documents stay accurate
+  businessName    String
+  businessPhone   String?
+  businessAddress String?
+  businessEmail   String?
+  logoUrl         String?
+  accentColor     String   @default("#1d68d8")
+  footerText      String?
+  paymentInfo     String?
+  customerName    String
+  customerPhone   String?
+  customerAddress String?
+  partnerName     String?
+  notes           String?
+  terms           String?
+  snapshot        String // JSON text of the full document payload
+  createdById     String?
+
+  // Invoice is an archival document: an order that was already invoiced can
+  // never be deleted (the guard in src/lib/order-delete.ts blocks it first).
+  order     Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  createdBy User? @relation(fields: [createdById], references: [id])
+
+  @@index([issuedAt])
+}
+
+model PartnerInvoice {
+  id          String   @id @default(cuid())
+  invoiceNo   String   @unique
+  partnerId   String
+  periodStart DateTime
+  periodEnd   DateTime
+  subtotal    Int
+  discount    Int      @default(0)
+  // Jenis diskon invoice: PERCENT (discountValue = persen) atau FIXED
+  // (discountValue = rupiah). Null untuk invoice lama yang selalu nominal.
+  discountType  String?
+  discountValue Int      @default(0)
+  total       Int
+  paidAmount  Int      @default(0)
+  status      String   @default("UNPAID") // UNPAID | PARTIAL | PAID | VOID
+  issuedAt    DateTime @default(now())
+  dueAt       DateTime
+  notes       String?
+  // immutable snapshot of the document payload (partner identity, business
+  // header, order lines) so re-downloads stay identical even after the partner,
+  // settings, or order items change — and after a VOID releases the lines
+  snapshot    String?
+  createdById String
+  createdAt   DateTime @default(now())
+
+  partner   Partner               @relation(fields: [partnerId], references: [id])
+  createdBy User                  @relation(fields: [createdById], references: [id])
+  orders    PartnerInvoiceOrder[]
+  payments  Payment[]
+
+  @@index([partnerId])
+  @@index([partnerId, issuedAt])
+  @@index([status])
+  @@index([issuedAt])
+}
+
+model PartnerInvoiceOrder {
+  id        String @id @default(cuid())
+  invoiceId String
+  orderId   String
+  amount    Int
+
+  invoice PartnerInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  // Billed orders are frozen: Restrict keeps the invoice line intact so the
+  // partner invoice total always matches its lines.
+  order   Order          @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@unique([invoiceId, orderId])
+  @@unique([orderId]) // one order can only be billed once
+  @@index([invoiceId])
+}
+
+model Expense {
+  id          String   @id @default(cuid())
+  date        DateTime
+  category    String
+  description String
+  amount      Int
+  method      String   @default("CASH") // CASH | TRANSFER | QRIS | EWALLET | OTHER
+  note        String?
+  createdById String
+  createdAt   DateTime @default(now())
+
+  createdBy User @relation(fields: [createdById], references: [id])
+
+  @@index([date])
+  @@index([category])
+}
+
+model RevenueTarget {
+  id          String   @id @default(cuid())
+  periodType  String // DAILY | MONTHLY | YEARLY
+  periodKey   String // 2026-10-21 | 2026-10 | 2026
+  amount      Int
+  note        String?
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  createdBy User @relation(fields: [createdById], references: [id])
+
+  @@unique([periodType, periodKey])
+  @@index([periodType])
+}
+
+// ---------------------------------------------------------------- partner ops
+
+model IntakeBatch {
+  id           String   @id @default(cuid())
+  receiptNo    String   @unique
+  partnerId    String
+  receivedAt   DateTime @default(now())
+  referenceNo  String?
+  notes        String?
+  status       String   @default("RECEIVED") // RECEIVED | PROCESSING | PARTIALLY_DISPATCHED | DISPATCHED
+  receivedById String
+  createdAt    DateTime @default(now())
+
+  partner     Partner                    @relation(fields: [partnerId], references: [id])
+  receivedBy  User                       @relation("IntakeReceivedBy", fields: [receivedById], references: [id])
+  items       IntakeItem[]
+  dispatches  DispatchBatch[]
+  orders      Order[]
+  adjustments ReconciliationAdjustment[]
+
+  @@index([partnerId])
+  @@index([partnerId, receivedAt])
+  @@index([receivedAt])
+}
+
+model IntakeItem {
+  id         String  @id @default(cuid())
+  batchId    String
+  categoryId String?
+  itemName   String
+  quantity   Float
+  unit       String  @default("pcs")
+  weightKg   Float?
+  condition  String?
+  note       String?
+
+  batch    IntakeBatch   @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  category ItemCategory? @relation(fields: [categoryId], references: [id])
+
+  @@index([batchId])
+  @@index([categoryId])
+}
+
+model DispatchBatch {
+  id             String   @id @default(cuid())
+  dispatchNo     String   @unique
+  partnerId      String
+  intakeBatchId  String?
+  dispatchedAt   DateTime @default(now())
+  handedOverById String
+  receivedByName String?
+  notes          String?
+  createdAt      DateTime @default(now())
+
+  partner      Partner        @relation(fields: [partnerId], references: [id])
+  intakeBatch  IntakeBatch?   @relation(fields: [intakeBatchId], references: [id])
+  handedOverBy User           @relation("DispatchHandedBy", fields: [handedOverById], references: [id])
+  items        DispatchItem[]
+
+  @@index([partnerId])
+  @@index([partnerId, dispatchedAt])
+  @@index([dispatchedAt])
+}
+
+model DispatchItem {
+  id         String  @id @default(cuid())
+  dispatchId String
+  categoryId String?
+  itemName   String
+  quantity   Float
+  unit       String  @default("pcs")
+  note       String?
+
+  dispatch DispatchBatch @relation(fields: [dispatchId], references: [id], onDelete: Cascade)
+  category ItemCategory? @relation(fields: [categoryId], references: [id])
+
+  @@index([dispatchId])
+  @@index([categoryId])
+}
+
+model ReconciliationAdjustment {
+  id            String   @id @default(cuid())
+  partnerId     String
+  intakeBatchId String?
+  categoryId    String?
+  itemName      String
+  quantity      Float // signed delta applied to the outstanding quantity
+  reason        String
+  createdById   String
+  createdAt     DateTime @default(now())
+
+  partner   Partner       @relation(fields: [partnerId], references: [id])
+  batch     IntakeBatch?  @relation(fields: [intakeBatchId], references: [id])
+  category  ItemCategory? @relation(fields: [categoryId], references: [id])
+  createdBy User          @relation(fields: [createdById], references: [id])
+
+  @@index([partnerId])
+  @@index([partnerId, createdAt])
+  @@index([createdAt])
+}
+
+// ---------------------------------------------------------------- messaging
+
+model NotificationLog {
+  id                String    @id @default(cuid())
+  orderId           String?
+  partnerId         String?
+  channel           String    @default("WHATSAPP")
+  event             String // ORDER_RECEIVED | STATUS_CHANGED | READY | DELIVERING | COMPLETED | PAYMENT_REMINDER | INVOICE | PARTNER_INVOICE
+  recipient         String
+  message           String
+  status            String    @default("PENDING") // PENDING | SENT | FAILED | SIMULATED
+  providerMessageId String?
+  error             String?
+  attempts          Int       @default(0)
+  dedupeKey         String    @unique
+  sentAt            DateTime?
+  createdById       String?
+  createdAt         DateTime  @default(now())
+
+  // Message history is operational evidence: keep the row and detach it from a
+  // deleted order instead of losing the delivery log.
+  order     Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  partner   Partner? @relation(fields: [partnerId], references: [id])
+  createdBy User?    @relation(fields: [createdById], references: [id])
+
+  @@index([status])
+  @@index([createdAt])
+  @@index([orderId])
+}
+
+// ---------------------------------------------------------------- platform
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  actorName String
+  action    String
+  entity    String
+  entityId  String?
+  before    String?
+  after     String?
+  meta      String?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+  @@index([action])
+}
+
+/// Failed-login counter per (email, IP). See src/lib/login-throttle.ts.
+/// Rows older than 24 hours are pruned opportunistically; a row is never
+/// deleted while its lock is still active.
+model LoginAttempt {
+  id             String    @id @default(cuid())
+  email          String
+  ip             String
+  failures       Int       @default(0)
+  firstFailureAt DateTime?
+  lockedUntil    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([email, ip])
+  @@index([lockedUntil])
+  @@index([updatedAt])
+}
+
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+model Counter {
+  key   String @id
+  value Int
+}

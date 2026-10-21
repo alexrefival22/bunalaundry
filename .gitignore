@@ -1,0 +1,28 @@
+node_modules
+.next
+out
+build
+dist
+.env
+.env.local
+.env*.local
+*.log
+npm-debug.log*
+# database lokal / dump (PostgreSQL, bukan file di repo)
+prisma/*.db
+prisma/*.db-journal
+*.dump
+# hasil backup otomatis (scripts/backup.ps1)
+backups/
+.DS_Store
+coverage
+next-env.d.ts
+*.tsbuildinfo
+/public/uploads/*
+!/public/uploads/.gitkeep
+
+# File sementara dan inspeksi lokal
+.tmp-bench.ts
+.tmp-sess.xml
+tmp-inspect.sql
+
