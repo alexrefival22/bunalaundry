@@ -24,7 +24,11 @@ export async function GET(_request: Request, ctx: Ctx) {
 
     const pdf = await renderPartnerInvoicePdf({
       detail,
-      business: partnerInvoiceBusiness(detail, settings),
+      business: {
+        ...partnerInvoiceBusiness(detail, settings),
+        logoUrl: settings.logoUrl,
+        showLogo: settings.invoiceLogoEnabled && Boolean(settings.logoUrl),
+      },
       statusLabel: partnerInvoiceStatusLabel(detail.invoice.status),
     });
 

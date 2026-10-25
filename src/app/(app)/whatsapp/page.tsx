@@ -11,7 +11,8 @@ import { requirePermission } from "@/lib/auth";
 import { can, NOTIFICATION_EVENT_LABELS, type NotificationEvent } from "@/lib/constants";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { listNotifications, notificationSummary } from "@/lib/notifications";
-import { whatsappConfig } from "@/lib/whatsapp";
+import { whatsappConfig, WHATSAPP_PROVIDER_LABELS } from "@/lib/whatsapp";
+import { getSettings } from "@/lib/settings";
 import { WhatsappFilters } from "./whatsapp-filters";
 import { WhatsappTestForm } from "./whatsapp-test-form";
 
@@ -44,11 +45,12 @@ export default async function WhatsappPage({ searchParams }: { searchParams: Pro
   const event = params.event && params.event in NOTIFICATION_EVENT_LABELS ? params.event : "";
   const page = Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1);
 
-  const [result, summary, config] = await Promise.all([
+  const [result, summary, settings] = await Promise.all([
     listNotifications({ q, status, event, page, pageSize: 20 }),
     notificationSummary(),
-    Promise.resolve(whatsappConfig()),
+    getSettings(),
   ]);
+  const config = whatsappConfig(settings);
 
   const filtered = Boolean(q.trim() || status || event);
   const canSend = can(user.role, "whatsapp.send");
@@ -129,7 +131,11 @@ export default async function WhatsappPage({ searchParams }: { searchParams: Pro
                 </p>
               </div>
             </div>
-            <dl className="grid gap-2 text-xs sm:grid-cols-2">
+            <dl className="grid gap-2 text-xs sm:grid-cols-3">
+              <div>
+                <dt className="font-medium text-muted">Provider</dt>
+                <dd className="mt-0.5">{WHATSAPP_PROVIDER_LABELS[config.provider]}</dd>
+              </div>
               <div>
                 <dt className="font-medium text-muted">Nomor pengirim</dt>
                 <dd className="mt-0.5">{config.sender || "Belum diisi"}</dd>
@@ -140,8 +146,9 @@ export default async function WhatsappPage({ searchParams }: { searchParams: Pro
               </div>
             </dl>
             <p className="text-xs text-muted">
-              Isi WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_ACCESS_TOKEN, dan WHATSAPP_SIMULATE=false di file .env untuk
-              pengiriman nyata.
+              {config.provider === "fonnte" || config.provider === "wablas"
+                ? `Isi token ${WHATSAPP_PROVIDER_LABELS[config.provider]} di Pengaturan dan matikan mode simulasi untuk pengiriman nyata.`
+                : "Isi WHATSAPP_PHONE_NUMBER_ID dan WHATSAPP_ACCESS_TOKEN di environment, lalu matikan mode simulasi untuk pengiriman nyata."}
             </p>
           </CardBody>
         </Card>

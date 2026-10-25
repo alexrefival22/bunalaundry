@@ -14,7 +14,9 @@ import {
   SOFT,
   accentColor,
   drawAt,
+  drawHeaderLogo,
   drawRightAt,
+  embedLogo,
   pdfFileName,
   wrapText,
 } from "./pdf-kit";
@@ -82,16 +84,18 @@ export async function renderInvoicePdf(input: InvoicePdfInput): Promise<Uint8Arr
 
   // ---------------------------------------------------------------- kop dokumen
   const top = PAGE_HEIGHT - MARGIN;
-  drawAt(cursor.page, business.name || "Buna Laundry", MARGIN, top - 14, 19, bold);
+  const logo = business.showLogo ? await embedLogo(doc, business.logoUrl) : null;
+  const businessNameX = logo ? drawHeaderLogo(cursor.page, logo, MARGIN, top - 14) : MARGIN;
+  drawAt(cursor.page, business.name || "Buna Laundry", businessNameX, top - 14, 19, bold);
   let headerY = top - 32;
   if (business.tagline) {
-    drawAt(cursor.page, business.tagline, MARGIN, headerY, 9, regular, MUTED);
+    drawAt(cursor.page, business.tagline, businessNameX, headerY, 9, regular, MUTED);
     headerY -= 13;
   }
   const contactLines = [business.address, [business.phone, business.email].filter(Boolean).join(" · ")].filter(Boolean);
   for (const contact of contactLines) {
     for (const lineText of wrapText(contact, regular, 8.5, 300)) {
-      drawAt(cursor.page, lineText, MARGIN, headerY, 8.5, regular, MUTED);
+      drawAt(cursor.page, lineText, businessNameX, headerY, 8.5, regular, MUTED);
       headerY -= 11;
     }
   }

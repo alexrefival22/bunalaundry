@@ -41,3 +41,9 @@ export function publicInvoiceUrl(invoiceId: string): string {
   const base = (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
   return `${base}/i/${signInvoiceToken(invoiceId)}`;
 }
+
+/** Tautan lacak publik yang langsung mengisi nomor pesanan di /lacak. */
+export function publicTrackUrl(orderNo: string): string {
+  const base = (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  return `${base}/lacak?orderNo=${encodeURIComponent(orderNo)}`;
+}

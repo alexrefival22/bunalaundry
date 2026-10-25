@@ -102,6 +102,8 @@ const BUSINESS = {
   paymentInfo: "BCA 1234567890 a/n Buna Laundry",
   terms: "Barang disimpan maksimal 30 hari.",
   footer: "Terima kasih telah menggunakan Buna Laundry.",
+  logoUrl: "",
+  showLogo: false,
 };
 
 describe("partnerInvoicePdfFileName", () => {

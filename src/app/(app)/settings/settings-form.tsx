@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, CheckCircle2, RotateCcw } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Image as ImageIcon, RotateCcw, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, SectionTitle } from "@/components/ui/card";
 import { CheckboxField, Field, FormError, FormGrid, Input, Select, Textarea } from "@/components/ui/field";
@@ -27,6 +27,7 @@ export type SettingsFormValues = {
   email: string;
   address: string;
   logoUrl: string;
+  heroImage: string;
   timezone: string;
   currency: string;
   plan: Plan;
@@ -47,6 +48,10 @@ export type SettingsFormValues = {
   whatsappEnabled: boolean;
   whatsappSimulate: boolean;
   whatsappSender: string;
+  whatsappProvider: "meta" | "fonnte" | "wablas";
+  whatsappFonnteToken: string;
+  whatsappWablasToken: string;
+  whatsappWablasUrl: string;
   notifyOnStatusChange: boolean;
   templates: Record<NotificationEvent, string>;
 };
@@ -60,6 +65,7 @@ function toForm(settings: AppSettings): SettingsFormValues {
     email: settings.email,
     address: settings.address,
     logoUrl: settings.logoUrl,
+    heroImage: settings.heroImage,
     timezone: settings.timezone,
     currency: settings.currency,
     plan: settings.plan,
@@ -80,6 +86,10 @@ function toForm(settings: AppSettings): SettingsFormValues {
     whatsappEnabled: settings.whatsappEnabled,
     whatsappSimulate: settings.whatsappSimulate,
     whatsappSender: settings.whatsappSender,
+    whatsappProvider: settings.whatsappProvider,
+    whatsappFonnteToken: settings.whatsappFonnteToken,
+    whatsappWablasToken: settings.whatsappWablasToken,
+    whatsappWablasUrl: settings.whatsappWablasUrl,
     notifyOnStatusChange: settings.notifyOnStatusChange,
     templates: { ...settings.templates },
   };
@@ -118,7 +128,11 @@ export function SettingsForm({
   const [values, setValues] = useState<SettingsFormValues>(() => toForm(initial));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [logoUploading, setLogoUploading] = useState(false);
+  const [heroUploading, setHeroUploading] = useState(false);
   const [previewEvent, setPreviewEvent] = useState<NotificationEvent>("READY");
+  const logoInputRef = useRef<HTMLInputElement>(null);
+  const heroInputRef = useRef<HTMLInputElement>(null);
 
   function set<K extends keyof SettingsFormValues>(key: K, value: SettingsFormValues[K]) {
     setValues((current) => ({ ...current, [key]: value }));
@@ -130,6 +144,118 @@ export function SettingsForm({
 
   function setTemplate(event: NotificationEvent, value: string) {
     setValues((current) => ({ ...current, templates: { ...current.templates, [event]: value } }));
+  }
+
+  async function onLogoFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const allowed = ["image/png", "image/jpeg", "image/webp"];
+    if (!allowed.includes(file.type)) {
+      toastError("Format tidak didukung", "Logo harus berupa PNG, JPEG, atau WebP.");
+      event.target.value = "";
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      toastError("File terlalu besar", "Ukuran logo maksimal 2 MB.");
+      event.target.value = "";
+      return;
+    }
+
+    setLogoUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const response = await fetch("/api/settings/logo", { method: "POST", body: formData });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) {
+        toastError("Gagal mengunggah logo", payload?.error?.message ?? "Silakan coba lagi.");
+        return;
+      }
+      const next = (payload as { data?: { settings?: AppSettings } } | null)?.data?.settings;
+      if (next) {
+        set("logoUrl", next.logoUrl);
+        set("invoiceLogoEnabled", true);
+      }
+      success("Logo diperbarui", "Logo baru langsung dipakai pada invoice.");
+    } catch {
+      toastError("Gagal mengunggah logo", "Tidak dapat terhubung ke server.");
+    } finally {
+      setLogoUploading(false);
+      event.target.value = "";
+    }
+  }
+
+  async function onRemoveLogo() {
+    setLogoUploading(true);
+    try {
+      const response = await fetch("/api/settings/logo", { method: "DELETE" });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) {
+        toastError("Gagal menghapus logo", payload?.error?.message ?? "Silakan coba lagi.");
+        return;
+      }
+      set("logoUrl", "");
+      set("invoiceLogoEnabled", false);
+      success("Logo dihapus", "Invoice kini tampil tanpa logo.");
+    } catch {
+      toastError("Gagal menghapus logo", "Tidak dapat terhubung ke server.");
+    } finally {
+      setLogoUploading(false);
+    }
+  }
+
+  async function onHeroFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const allowed = ["image/png", "image/jpeg", "image/webp"];
+    if (!allowed.includes(file.type)) {
+      toastError("Format tidak didukung", "Gambar hero harus berupa PNG, JPEG, atau WebP.");
+      event.target.value = "";
+      return;
+    }
+    if (file.size > 3 * 1024 * 1024) {
+      toastError("File terlalu besar", "Ukuran gambar hero maksimal 3 MB.");
+      event.target.value = "";
+      return;
+    }
+
+    setHeroUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const response = await fetch("/api/settings/hero", { method: "POST", body: formData });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) {
+        toastError("Gagal mengunggah gambar hero", payload?.error?.message ?? "Silakan coba lagi.");
+        return;
+      }
+      const next = (payload as { data?: { settings?: AppSettings } } | null)?.data?.settings;
+      if (next) set("heroImage", next.heroImage);
+      success("Gambar hero diperbarui", "Gambar baru langsung tampil di beranda.");
+    } catch {
+      toastError("Gagal mengunggah gambar hero", "Tidak dapat terhubung ke server.");
+    } finally {
+      setHeroUploading(false);
+      event.target.value = "";
+    }
+  }
+
+  async function onRemoveHero() {
+    setHeroUploading(true);
+    try {
+      const response = await fetch("/api/settings/hero", { method: "DELETE" });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) {
+        toastError("Gagal menghapus gambar hero", payload?.error?.message ?? "Silakan coba lagi.");
+        return;
+      }
+      set("heroImage", "");
+      success("Gambar hero dihapus", "Beranda kembali memakai gambar bawaan.");
+    } catch {
+      toastError("Gagal menghapus gambar hero", "Tidak dapat terhubung ke server.");
+    } finally {
+      setHeroUploading(false);
+    }
   }
 
   const previewVars: Record<string, string> = {
@@ -145,6 +271,7 @@ export function SettingsForm({
     due: "22 Okt 2026, 14:00",
     business: values.businessName.trim() || "Buna Laundry",
     invoice_url: "https://buna.local/invoice/xxxxxxxx",
+    tracking_url: "https://buna.local/lacak?orderNo=BL-ORD-20261021-0001",
     payment_info: values.paymentInfo.trim(),
   };
 
@@ -165,7 +292,6 @@ export function SettingsForm({
       "business.whatsapp": values.whatsapp.trim(),
       "business.email": values.email.trim(),
       "business.address": values.address.trim(),
-      "business.logoUrl": values.logoUrl.trim(),
       "business.timezone": values.timezone.trim() || "Asia/Jakarta",
       "business.currency": values.currency.trim() || "IDR",
       "business.plan": values.plan,
@@ -186,6 +312,10 @@ export function SettingsForm({
       "whatsapp.enabled": String(values.whatsappEnabled),
       "whatsapp.simulate": String(values.whatsappSimulate),
       "whatsapp.sender": values.whatsappSender.trim(),
+      "whatsapp.provider": values.whatsappProvider,
+      "whatsapp.fonnteToken": values.whatsappFonnteToken.trim(),
+      "whatsapp.wablasToken": values.whatsappWablasToken.trim(),
+      "whatsapp.wablasUrl": values.whatsappWablasUrl.trim(),
       "whatsapp.notifyOnStatusChange": String(values.notifyOnStatusChange),
       "whatsapp.templates": JSON.stringify(values.templates),
     };
@@ -272,14 +402,116 @@ export function SettingsForm({
               disabled={readOnly}
             />
           </Field>
-          <Field label="URL logo" htmlFor="business-logo" hint="Opsional. Dipakai bila branding invoice & logo diaktifkan.">
-            <Input
+          <Field
+            label="Logo"
+            htmlFor="business-logo"
+            hint="Gunakan PNG/JPEG tanpa ruang transparan/putih berlebih (tight-crop) agar logo tampil tepat di tengah invoice web & PDF. WebP tidak ikut ditampilkan di PDF. Maksimal 2 MB."
+          >
+            <div className="flex items-center gap-4">
+              <div
+                className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border"
+                style={{ backgroundColor: "rgb(var(--surface-muted))" }}
+              >
+                {values.logoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={values.logoUrl} alt="Pratinjau logo bisnis" className="h-full w-full object-contain" />
+                ) : (
+                  <ImageIcon className="h-6 w-6 text-muted" />
+                )}
+              </div>
+              <div className="flex min-w-0 flex-col gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    loading={logoUploading}
+                    disabled={readOnly}
+                    onClick={() => logoInputRef.current?.click()}
+                  >
+                    {!logoUploading ? <Upload className="h-3.5 w-3.5" /> : null}
+                    {values.logoUrl ? "Ganti logo" : "Unggah logo"}
+                  </Button>
+                  {values.logoUrl ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={readOnly || logoUploading}
+                      onClick={onRemoveLogo}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Hapus logo
+                    </Button>
+                  ) : null}
+                </div>
+                {values.logoUrl ? <p className="truncate text-xs text-muted">{values.logoUrl}</p> : null}
+              </div>
+            </div>
+            <input
+              ref={logoInputRef}
               id="business-logo"
-              value={values.logoUrl}
-              onChange={(event) => set("logoUrl", event.target.value)}
-              placeholder="https://…/logo.png"
-              maxLength={400}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="sr-only"
               disabled={readOnly}
+              onChange={onLogoFile}
+            />
+          </Field>
+          <Field
+            label="Gambar hero (beranda)"
+            htmlFor="business-hero"
+            hint="PNG, JPEG, atau WebP, maksimal 3 MB, rasio disarankan 4:3. Ditampilkan di bagian atas beranda."
+          >
+            <div className="flex items-center gap-4">
+              <div
+                className="flex aspect-[4/3] w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border"
+                style={{ backgroundColor: "rgb(var(--surface-muted))" }}
+              >
+                {values.heroImage ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={values.heroImage} alt="Pratinjau gambar hero" className="h-full w-full object-cover" />
+                ) : (
+                  <ImageIcon className="h-6 w-6 text-muted" />
+                )}
+              </div>
+              <div className="flex min-w-0 flex-col gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    loading={heroUploading}
+                    disabled={readOnly}
+                    onClick={() => heroInputRef.current?.click()}
+                  >
+                    {!heroUploading ? <Upload className="h-3.5 w-3.5" /> : null}
+                    {values.heroImage ? "Ganti gambar" : "Unggah gambar"}
+                  </Button>
+                  {values.heroImage ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={readOnly || heroUploading}
+                      onClick={onRemoveHero}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Hapus gambar
+                    </Button>
+                  ) : null}
+                </div>
+                {values.heroImage ? <p className="truncate text-xs text-muted">{values.heroImage}</p> : null}
+              </div>
+            </div>
+            <input
+              ref={heroInputRef}
+              id="business-hero"
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="sr-only"
+              disabled={readOnly}
+              onChange={onHeroFile}
             />
           </Field>
         </FormGrid>
@@ -507,7 +739,7 @@ export function SettingsForm({
           />
           <CheckboxField
             label="Tampilkan logo"
-            description="Gunakan URL logo dari identitas bisnis."
+            description="Tampilkan logo yang sudah diunggah pada invoice."
             checked={values.invoiceLogoEnabled}
             onChange={(event) => set("invoiceLogoEnabled", event.target.checked)}
             disabled={readOnly || !values.logoUrl.trim()}
@@ -516,7 +748,7 @@ export function SettingsForm({
         {values.invoiceLogoEnabled && !values.logoUrl.trim() ? (
           <p className="flex items-start gap-2 text-xs" style={{ color: "rgb(var(--warning))" }}>
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            Logo belum diisi. Tambahkan URL logo di bagian identitas bisnis agar invoice menampilkannya.
+            Logo belum diunggah. Unggah logo di bagian identitas bisnis agar invoice menampilkannya.
           </p>
         ) : null}
       </Section>
@@ -543,6 +775,18 @@ export function SettingsForm({
             {whatsapp.missing.length > 0
               ? ` Variabel lingkungan yang belum diisi: ${whatsapp.missing.join(", ")}.`
               : ""}
+          </p>
+          <p className="mt-1 text-[11px] opacity-80">
+            Provider aktif:{" "}
+            {whatsapp.provider === "fonnte"
+              ? "Fonnte"
+              : whatsapp.provider === "wablas"
+                ? "Wablas"
+                : "WhatsApp Cloud API (Meta)"}
+            .
+            {whatsapp.provider === "fonnte" || whatsapp.provider === "wablas"
+              ? " Isi token di bawah untuk pengiriman nyata."
+              : " Isi WHATSAPP_PHONE_NUMBER_ID dan WHATSAPP_ACCESS_TOKEN di environment untuk pengiriman nyata."}
           </p>
         </div>
 
@@ -580,6 +824,79 @@ export function SettingsForm({
           />
         </Field>
 
+        <Field
+          label="Provider WhatsApp"
+          htmlFor="whatsapp-provider"
+          hint="Fonnte & Wablas memakai token perangkat; Cloud API memakai kredensial Meta di environment."
+        >
+          <Select
+            id="whatsapp-provider"
+            value={values.whatsappProvider}
+            onChange={(event) => set("whatsappProvider", event.target.value as "meta" | "fonnte" | "wablas")}
+            disabled={readOnly}
+          >
+            <option value="meta">WhatsApp Cloud API (Meta)</option>
+            <option value="fonnte">Fonnte</option>
+            <option value="wablas">Wablas</option>
+          </Select>
+        </Field>
+
+        {values.whatsappProvider === "fonnte" ? (
+          <Field
+            label="Token Fonnte"
+            htmlFor="whatsapp-fonnte-token"
+            hint={readOnly ? "Hanya Owner yang dapat melihat dan mengubah token." : "Token rahasia dari dashboard Fonnte; disimpan di database."}
+          >
+            <Input
+              id="whatsapp-fonnte-token"
+              type="password"
+              value={values.whatsappFonnteToken}
+              onChange={(event) => set("whatsappFonnteToken", event.target.value)}
+              maxLength={200}
+              disabled={readOnly}
+              placeholder={readOnly ? "••••••••" : "Token perangkat Fonnte"}
+              autoComplete="off"
+            />
+          </Field>
+        ) : null}
+
+        {values.whatsappProvider === "wablas" ? (
+          <>
+            <Field
+              label="URL Server Wablas"
+              htmlFor="whatsapp-wablas-url"
+              hint="Base URL subdomain Wablas dari dashboard, mis. https://namaanda.wablas.com."
+            >
+              <Input
+                id="whatsapp-wablas-url"
+                type="url"
+                value={values.whatsappWablasUrl}
+                onChange={(event) => set("whatsappWablasUrl", event.target.value)}
+                maxLength={200}
+                disabled={readOnly}
+                placeholder="https://xxx.wablas.com"
+                autoComplete="off"
+              />
+            </Field>
+            <Field
+              label="Token Wablas"
+              htmlFor="whatsapp-wablas-token"
+              hint={readOnly ? "Hanya Owner yang dapat melihat dan mengubah token." : "Token rahasia dari dashboard Wablas; disimpan di database."}
+            >
+              <Input
+                id="whatsapp-wablas-token"
+                type="password"
+                value={values.whatsappWablasToken}
+                onChange={(event) => set("whatsappWablasToken", event.target.value)}
+                maxLength={200}
+                disabled={readOnly}
+                placeholder={readOnly ? "••••••••" : "Token perangkat Wablas"}
+                autoComplete="off"
+              />
+            </Field>
+          </>
+        ) : null}
+
         <div>
           <SectionTitle>Template pesan</SectionTitle>
           <div className="space-y-2">
@@ -603,7 +920,7 @@ export function SettingsForm({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-xs text-muted">
                       Placeholder: {"{customer}"}, {"{order_no}"}, {"{total}"}, {"{payment_status}"}, {"{due}"},{" "}
-                      {"{business}"}, {"{invoice_url}"}
+                      {"{business}"}, {"{invoice_url}"}, {"{tracking_url}"}
                     </p>
                     <Button
                       variant="ghost"

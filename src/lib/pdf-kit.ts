@@ -1,4 +1,6 @@
-import { rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
+import { readFile } from "fs/promises";
+import path from "path";
+import { rgb, type PDFDocument, type PDFFont, type PDFImage, type PDFPage, type RGB } from "pdf-lib";
 
 /**
  * Primitif bersama untuk generator PDF (invoice pesanan & invoice partner).
@@ -108,4 +110,61 @@ export function drawRightAt(
 export function pdfFileName(value: string, fallback = "invoice"): string {
   const safe = value.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "");
   return `${safe || fallback}.pdf`;
+}
+
+const LOGO_DIR = path.join(process.cwd(), "public", "uploads");
+
+/** Ekstrak nama file lokal dari `business.logoUrl` yang mengarah ke unggahan sendiri. */
+function localLogoName(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const match = /^\/(?:api\/logo|uploads)\/(logo-[A-Za-z0-9-]+\.(png|jpe?g))$/.exec(url.trim());
+  return match ? match[1] : null;
+}
+
+export type EmbeddedLogo = { image: PDFImage; width: number; height: number };
+
+/**
+ * Menanamkan logo yang diunggah ke dokumen PDF. Hanya mendukung PNG/JPEG
+ * (kemampuan `pdf-lib`); format lain atau file yang hilang diabaikan (null)
+ * supaya render tidak pernah gagal karena logo.
+ */
+export async function embedLogo(
+  doc: PDFDocument,
+  logoUrl: string | null | undefined,
+): Promise<EmbeddedLogo | null> {
+  const name = localLogoName(logoUrl);
+  if (!name) return null;
+  const ext = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
+  if (ext !== "png" && ext !== "jpg" && ext !== "jpeg") return null;
+  try {
+    const bytes = await readFile(path.join(LOGO_DIR, name));
+    const image = ext === "png" ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
+    return { image, width: image.width, height: image.height };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Menggambar logo di kiri atas kop dokumen (sejajar dengan nama bisnis) lalu
+ * mengembalikan koordinat x untuk teks nama bisnis.
+ */
+export function drawHeaderLogo(
+  page: PDFPage,
+  logo: EmbeddedLogo,
+  margin: number,
+  nameBaselineY: number,
+): number {
+  const box = 36;
+  const scale = Math.min(box / logo.width, box / logo.height);
+  const width = logo.width * scale;
+  const height = logo.height * scale;
+  const centerY = nameBaselineY - 6;
+  page.drawImage(logo.image, {
+    x: margin + (box - width) / 2,
+    y: centerY - height / 2,
+    width,
+    height,
+  });
+  return margin + box + 10;
 }

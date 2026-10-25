@@ -19,6 +19,7 @@ Dokumen ini adalah **titik lanjut antar sesi**. Terakhir diperbarui: 21 Oktober 
 | **5.5** | **Ekspor PDF native (`GET /api/invoices/[id]/pdf`) + tombol Unduh PDF** | **Selesai** |
 | **5.6** | **PDF + notifikasi WhatsApp invoice partner, index komposit, detail invoice portal, guard ubah pesanan tertagih** | **Selesai** |
 | **5.6+** | **Snapshot dokumen invoice partner (`PartnerInvoice.snapshot`): halaman & PDF tetap sama setelah partner/pengaturan berubah atau invoice di-VOID** | **Selesai** |
+| **5.7** | **Landing page publik di `/`: konten dari pengaturan + katalog layanan aktif, tanpa klaim fitur yang belum ada, halaman login tetap `noindex`** | **Selesai** |
 
 Bukti verifikasi terakhir (semua dijalankan dari folder ini):
 
@@ -654,6 +655,95 @@ QA Tahap 4b dijalankan di server produksi port 3010 dengan database nyata lewat 
 | 21 Okt 2026 | `npm run typecheck` + `npm test` + `npm run build` (snapshot) | bersih; **195/195** lolos (6 tes build/parse baru); `Compiled successfully` |
 | 21 Okt 2026 | QA snapshot di :3010 | snapshot tersimpan; partner di-rename → dokumen tetap nama lama; VOID `200` dokumen tetap 1 baris; PDF `200` 2.995 byte (`%PDF-`); data QA dihapus |
 | 21 Okt 2026 | Baseline DB setelah QA snapshot | 3 order / 2 payment / 0 invoice / 11 sesi / 17 audit / 0 notifikasi / 0 attempt (pulih) |
+| 22 Okt 2026 | `npm test` (Tahap 5.7 landing) | 217/217 lolos (12 file; tidak ada tes baru) |
+| 22 Okt 2026 | `npx tsc --noEmit` (Tahap 5.7) | `src/` bersih; error lama tetap di `prisma.config.ts` |
+| 22 Okt 2026 | `npx next build` (Tahap 5.7, tanpa `prisma generate`) | `Compiled successfully`; `/` sebagai halaman, seluruh rute lama tetap ada |
+| 22 Okt 2026 | QA HTTP :3011 (Tahap 5.7) | `/` `200` sebagai tamu dan saat login (tanpa redirect) + indexable; `/login` & `/dashboard` `noindex` ; tamu `/dashboard` `307` -> `/login` |
+| 22 Okt 2026 | QA katalog landing | 6 kartu dari 12 layanan aktif; semua dinonaktifkan → empty state tanpa `#harga`; diaktifkan kembali 12/12 |
+| 22 Okt 2026 | QA DB mati (`db:stop` → `db:start`) | `/` tetap `200` dengan empty state; guard normal; DB berjalan lagi |
+| 22 Okt 2026 | Perbaikan `EBUSY`/`EINVAL` build | penyebab: `npm run dev` (port 3000) mengunci `.next`; proses dihentikan, `.next` dihapus
+| 22 Okt 2026 | `prisma.config.ts` (bug lama) | `definePrismaConfig` tidak ada di Prisma 6.19.3 -> `defineConfig` + `dotenv/config` + `env("DATABASE_URL")`; `prisma validate` & `prisma generate` sukses
+| 22 Okt 2026 | `npm run typecheck` + `npm test` + `npm run build:local` | bersih; 217/217; `Compiled successfully` (output `.next-local`)
+| 22 Okt 2026 | QA navigasi landing | tamu `/` `200` + tombol "Masuk ke Dashboard" -> `/login`; owner & partner `/` `200` tanpa redirect + "Buka Dashboard" -> `/dashboard` / `/portal`; sidebar punya "Landing Page" dan brand -> `/`
+| 22 Okt 2026 | Redesain landing (marketing) + lacak publik | `globals.css` blok `::selection` rusak diperbaiki; lacak publik baru (`/lacak` + `GET /api/track`) rate-limit per IP; `npx tsc --noEmit` bersih, `npm test` 217/217, `npm run build:local` sukses; QA HTTP: `/` `200` indexable + hero, `/lacak` `200` `noindex`, `/api/track` 400/404/200 (tanpa total/harga) |
+
+## 12. Tahap 5.7 — landing page publik
+
+### Cakupan
+
+- **`/`** sekarang halaman publik untuk pemilik/operator laundry. Pengguna yang sudah login
+  tetap di landing page (tidak ada redirect otomatis). Tombol navbar, hero, CTA, dan footer menjadi "Buka Dashboard" menuju `/dashboard` (staf) atau `/portal` (partner); tamu tetap melihat "Masuk ke Dashboard".
+  Alamat lain tidak berubah (`(app)`, `/login`, `/i/[token]`, semua API).
+- Konten **tanpa klaim palsu**: tidak ada booking publik, tracking pelanggan, pembayaran online,
+  atau pickup. Semua yang ditampilkan (keunggulan, cara kerja, layanan, harga) sesuai modul nyata.
+- **Layanan & harga dari database** lewat `publicServiceHighlights(limit = 6)` di
+  `src/lib/services.ts` — hanya `active: true`, urut kategori lalu harga, kolom katalog saja
+  (tanpa pesanan/pelanggan/pembayaran/partner). Tidak ada route API baru, tidak ada tulis DB.
+- **Kontak dari `/settings`** dan hanya dirender bila diisi; tautan `wa.me` hanya dibuat bila nomor
+  setelah dibersihkan menjadi 8–15 digit. Tidak ada gambar eksternal, ikon emoji, atau dependency baru.
+- **SEO**: `robots` global di `src/app/layout.tsx` dihapus; `noindex, nofollow` dipindah ke
+  `src/app/(app)/layout.tsx` (mewarisi semua halaman dashboard/portal) dan ditambahkan ke `/login`.
+  `/` mengekspor metadata sendiri (title, description, canonical, OpenGraph/Twitter).
+- **Tahan DB mati**: pembacaan pengaturan dan layanan dibungkus `try/catch`; landing tetap `200`
+  dengan empty state "Katalog layanan belum tersedia" dan seksi Harga/tola `#harga` disembunyikan.
+- Tema mengikuti token CSS yang ada, `ThemeToggle` dipakai ulang di navbar, `prefers-reduced-motion`
+  global tetap berlaku.
+
+### File baru
+
+```
+src/app/landing/brand-mark.tsx      # mark "B" (sama dengan layar login)
+src/app/landing/landing-nav.tsx     # navbar client: anchor, hamburger aria-expanded, ThemeToggle, CTA
+src/app/landing/hero.tsx            # hero + CTA (#beranda)
+src/app/landing/hero-visual.tsx     # komposisi kartu status berbasis token (aria-hidden)
+src/app/landing/advantages.tsx      # 4 keunggulan (#keunggulan)
+src/app/landing/services.tsx        # grid layanan aktif + empty state (#layanan)
+src/app/landing/how-it-works.tsx    # 3 langkah alur nyata (#cara-kerja)
+src/app/landing/price-list.tsx      # daftar harga rupiah (#harga), hidden bila kosong
+src/app/landing/cta.tsx             # CTA band (#mulai) + WhatsApp/telepon bila ada
+src/app/landing/footer.tsx          # footer + kontak kondisional + tahun berjalan
+```
+
+### File yang diubah
+
+```
+src/app/page.tsx              # landing page untuk semua pengunjung + metadata + force-dynamic
+src/app/layout.tsx            # robots global dihapus
+src/app/(app)/layout.tsx      # metadata robots noindex, nofollow untuk seluruh area login
+src/app/login/page.tsx        # robots noindex, nofollow
+src/lib/services.ts           # publicServiceHighlights() (akses publik read-only)
+src/app/globals.css           # kelas landing-only di dalam @layer components
+README.md, PROGRESS.md        # status, struktur, catatan
+```
+
+### Verifikasi Tahap 5.7 (22 Okt 2026)
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| `npx tsc --noEmit` (setara `npm run typecheck`) | tidak ada error di `src/`; **satu-satunya error berasal dari `prisma.config.ts` yang sudah ada sebelum pekerjaan ini** (`definePrismaConfig` tidak diekspor `prisma/config`) |
+| `npm test` | **217/217 lolos** (12 file) |
+| Build | `npm run build` berhenti di error `prisma.config.ts` di atas; `npx next build` (tanpa langkah `prisma generate`) → `Compiled successfully`, `/` terdaftar sebagai halaman `ƒ` bersama seluruh rute `(app)`, `/login`, `/i/[token]`, dan API |
+| `GET /` tamu (server produksi :3011) | `200`, title "Buna Laundry \| Solusi Laundry Lebih Praktis", description/canonical/OG ada, **tanpa** `noindex` |
+| `GET /dashboard`, `/services` tamu | `307` → `/login` (guard utuh) |
+| `GET /login` | `200`, `noindex, nofollow`; `GET /dashboard` setelah login owner → `200` + `noindex, nofollow` |
+| Login `owner@bunalaundry.id` lalu `GET /` | `200` landing tanpa redirect, tombol "Buka Dashboard" -> `/dashboard` ; partner -> `/portal` |
+| Isi layanan | 6 kartu (Seprai Set, Selimut, Bed Cover, Cuci Kering, Cuci Setrika, Cuci Setrika Express) + seksi `#harga` dan tautan Harga tampil |
+| Nonaktifkan 12 layanan via API lalu muat ulang | 0 kartu, empty state tampil, `#harga` + tautan Harga + CTA "Lihat Layanan" hilang, lalu semua diaktifkan kembali (12/12 `ON` terverifikasi) |
+| PostgreSQL dihentikan (`npm run db:stop`) | `GET /` tetap `200` dengan empty state; guard `/dashboard` normal; DB dinyalakan lagi (`npm run db:start`) |
+| CSS | `.landing-*`, `bg-brand-50`, `backdrop-blur` ada di bundle CSS produksi |
+| Reponsif 320/768/1280 px, Tab/anchors, dark mode | **belum diuji manual di browser** (belum divalidasi secara visual pada sesi ini) |
+
+### Catatan teknis
+
+- `src/app/globals.css` memiliki blok `::selection` rusak (kurung tutup hilang) yang membuat nesting
+  CSS tidak valid; kelas landing ditambahkan di **akhir** `@layer components` sehingga tetap
+  ter-compile, dan blok rusak tersebut sengaja tidak diubah.
+- Untuk build lokal, error `prisma.config.ts` harus diperbaiki dulu (mis. `defineConfig`) agar
+  `npm run build`/`npm run typecheck` bisa dipakai apa adanya; file itu bukan bagian perubahan ini.
+- Build kedua di folder OneDrive bisa gagal `EINVAL readlink`; hapus `.next` lalu build ulang
+  (risiko 17).
+
+
 
 Tambahkan baris baru setiap kali verifikasi dijalankan ulang, supaya sesi berikutnya tahu
 kondisi terakhir tanpa harus mengulang semuanya.

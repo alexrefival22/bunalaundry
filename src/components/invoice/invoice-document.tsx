@@ -29,31 +29,31 @@ export function InvoiceDocument({ snapshot, live }: { snapshot: InvoiceSnapshot;
 
       <div className="p-6 sm:p-10">
         <header className="flex flex-wrap items-start justify-between gap-6">
-          <div className="flex items-start gap-3">
-            {business.showLogo && business.logoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={business.logoUrl} alt={business.name} className="h-12 w-12 rounded-lg object-contain" />
-            ) : (
-              <span
-                className="flex h-12 w-12 items-center justify-center rounded-xl text-lg font-bold text-white"
-                style={{ backgroundColor: accent }}
-                aria-hidden="true"
-              >
-                {business.name.trim().charAt(0).toUpperCase() || "B"}
-              </span>
-            )}
-            <div className="min-w-0">
+          <div className="min-w-0">
+            <div className="flex items-center gap-3">
+              {business.showLogo && business.logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={business.logoUrl} alt={business.name} className="h-12 w-12 rounded-lg object-contain" />
+              ) : (
+                <span
+                  className="flex h-12 w-12 items-center justify-center rounded-xl text-lg font-bold text-white"
+                  style={{ backgroundColor: accent }}
+                  aria-hidden="true"
+                >
+                  {business.name.trim().charAt(0).toUpperCase() || "B"}
+                </span>
+              )}
               <p className="text-lg font-bold leading-tight">{business.name}</p>
-              {business.tagline ? <p className="text-xs text-slate-500">{business.tagline}</p> : null}
-              <div className="mt-1.5 space-y-0.5 text-xs text-slate-600">
-                {business.address ? <p className="max-w-[18rem] whitespace-pre-line">{business.address}</p> : null}
-                {business.phone || business.whatsapp ? (
-                  <p>
-                    {[business.phone, business.whatsapp ? `WA ${business.whatsapp}` : ""].filter(Boolean).join(" · ")}
-                  </p>
-                ) : null}
-                {business.email ? <p>{business.email}</p> : null}
-              </div>
+            </div>
+            {business.tagline ? <p className="text-xs text-slate-500">{business.tagline}</p> : null}
+            <div className="mt-1.5 space-y-0.5 text-xs text-slate-600">
+              {business.address ? <p className="max-w-[18rem] whitespace-pre-line">{business.address}</p> : null}
+              {business.phone || business.whatsapp ? (
+                <p>
+                  {[business.phone, business.whatsapp ? `WA ${business.whatsapp}` : ""].filter(Boolean).join(" · ")}
+                </p>
+              ) : null}
+              {business.email ? <p>{business.email}</p> : null}
             </div>
           </div>
 

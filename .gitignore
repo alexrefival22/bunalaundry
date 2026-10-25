@@ -1,5 +1,7 @@
 node_modules
 .next
+# build alternatif di luar siklus sync OneDrive (npm run build:local)
+.next-local
 out
 build
 dist
@@ -25,4 +27,13 @@ next-env.d.ts
 .tmp-bench.ts
 .tmp-sess.xml
 tmp-inspect.sql
+
+# Artefak deploy / paket lokal
+/BunaDeploy/
+/BunaDeployFinal/
+/BunaDeployHosting/
+/BunaLaundry-deploy.zip
+
+# Workspace asisten (plans/config lokal)
+/.kilo/
 

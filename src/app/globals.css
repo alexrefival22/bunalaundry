@@ -64,6 +64,7 @@
 
   html {
     color-scheme: light;
+    scroll-behavior: smooth;
   }
 
   html.dark {
@@ -84,6 +85,10 @@
 
   ::selection {
     background-color: rgb(var(--brand));
+    color: rgb(var(--on-brand));
+  }
+}
+
 /* ============================================================
    Components
    ============================================================ */
@@ -257,34 +262,6 @@
     background-color: rgb(var(--surface-muted));
   }
 
-
-/* ============================================================
-   Print (invoice / nota)
-   ============================================================ */
-
-@media print {
-  @page {
-    size: A4;
-    margin: 12mm;
-  }
-
-  html,
-  body {
-    background: #fff !important;
-  }
-
-  .invoice-sheet {
-    max-width: none !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-  }
-
-  .invoice-sheet * {
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
-  }
-}
-
   /* ---------------------------------------------------------- misc */
   .skeleton {
     @apply relative overflow-hidden rounded-md;
@@ -320,18 +297,76 @@
     background-color: rgb(var(--brand-soft));
     color: rgb(var(--brand));
   }
-}
-    color: rgb(var(--on-brand));
+
+  /* ---------------------------------------------------------- landing page */
+  .landing-section {
+    scroll-margin-top: 88px;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
-      animation-duration: 0.001ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 0.001ms !important;
-      scroll-behavior: auto !important;
-    }
+  .landing-eyebrow {
+    @apply inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wide;
+    background-color: rgb(var(--brand-soft));
+    color: rgb(var(--brand));
+  }
+
+  .landing-heading {
+    @apply text-2xl font-semibold tracking-tight sm:text-3xl;
+  }
+
+  .landing-nav-link {
+    @apply rounded-lg px-3 py-2 text-sm font-medium transition-colors;
+    color: rgb(var(--text-muted));
+  }
+
+  .landing-nav-link:hover {
+    background-color: rgb(var(--surface-muted));
+    color: rgb(var(--text));
+  }
+
+  .landing-glow {
+    position: absolute;
+    pointer-events: none;
+    border-radius: 9999px;
+    filter: blur(64px);
+    background-color: rgb(var(--brand-soft));
+    opacity: 0.9;
+  }
+}
+
+/* ============================================================
+   Print (invoice / nota)
+   ============================================================ */
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  .invoice-sheet {
+    max-width: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .invoice-sheet * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
   }
 }

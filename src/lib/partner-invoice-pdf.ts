@@ -12,7 +12,9 @@ import {
   SOFT,
   accentColor,
   drawAt,
+  drawHeaderLogo,
   drawRightAt,
+  embedLogo,
   pdfFileName,
   wrapText,
 } from "./pdf-kit";
@@ -39,6 +41,8 @@ export type PartnerInvoicePdfBusiness = {
   paymentInfo: string;
   terms: string;
   footer: string;
+  logoUrl: string;
+  showLogo: boolean;
 };
 
 export type PartnerInvoicePdfInput = {
@@ -97,12 +101,14 @@ export async function renderPartnerInvoicePdf(input: PartnerInvoicePdfInput): Pr
 
   // ---------------------------------------------------------------- kop dokumen
   const top = PAGE_HEIGHT - MARGIN;
-  drawAt(cursor.page, business.name || "Buna Laundry", MARGIN, top - 14, 19, bold);
+  const logo = business.showLogo ? await embedLogo(doc, business.logoUrl) : null;
+  const nameX = logo ? drawHeaderLogo(cursor.page, logo, MARGIN, top - 14) : MARGIN;
+  drawAt(cursor.page, business.name || "Buna Laundry", nameX, top - 14, 19, bold);
   let headerY = top - 32;
   const contactLines = [business.address, [business.phone, business.email].filter(Boolean).join(" · ")].filter(Boolean);
   for (const contact of contactLines) {
     for (const lineText of wrapText(contact, regular, 8.5, 300)) {
-      drawAt(cursor.page, lineText, MARGIN, headerY, 8.5, regular, MUTED);
+      drawAt(cursor.page, lineText, nameX, headerY, 8.5, regular, MUTED);
       headerY -= 11;
     }
   }
@@ -200,7 +206,7 @@ export async function renderPartnerInvoicePdf(input: PartnerInvoicePdfInput): Pr
   for (const order of orders) {
     const info = `${formatDate(order.receivedAt)} · total ${formatIDR(order.total)} · dibayar ${formatIDR(order.paidAmount)}`;
     const infoLines = wrapText(info, regular, 7, itemWidth + 90);
-    const blockHeight = 11 + Math.max(0, infoLines.length - 1) * 8.5;
+    const blockHeight = 11 + infoLines.length * 8.5;
 
     if (cursor.y - blockHeight - 24 < BOTTOM_LIMIT) {
       newPage();

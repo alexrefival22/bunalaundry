@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
-import { ArrowLeft, FileText } from "lucide-react";
+import { ArrowLeft, Download, FileText } from "lucide-react";
 import { IntakeStatusBadge } from "@/components/ui/badge";
-import { ButtonLink } from "@/components/ui/button";
+import { ButtonLink, buttonClass } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard, StatGrid } from "@/components/ui/stat-card";
@@ -71,6 +71,13 @@ export default async function IntakeDetailPage({ params }: Params) {
               <ArrowLeft className="h-4 w-4" />
               Kembali
             </ButtonLink>
+            <a
+              className={buttonClass("secondary", "sm")}
+              href={`/api/partner-ops/intake/${batch.id}/pdf`}
+            >
+              <Download className="h-4 w-4" />
+              Export PDF
+            </a>
             {can(user.role, "orders.create") ? (
               <ButtonLink
                 href={`/orders/new?partnerId=${batch.partnerId}&intakeBatchId=${batch.id}`}

@@ -1,27 +1,19 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser, homePathForRole } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
+import { BrandMark } from "../landing/brand-mark";
 import { LoginForm } from "./login-form";
 
-export const metadata = { title: "Masuk" };
-
-const DEMO_PASSWORD = "Buna12345!";
+export const metadata = {
+  title: "Masuk",
+  robots: { index: false, follow: false },
+};
 
 export default async function LoginPage() {
   const user = await getCurrentUser();
   if (user) redirect(homePathForRole(user.role));
 
   const settings = await getSettings();
-  const demoAccounts =
-    process.env.NODE_ENV === "production"
-      ? []
-      : [
-          { label: "Owner", email: "owner@bunalaundry.id", password: DEMO_PASSWORD },
-          { label: "Admin", email: "admin@bunalaundry.id", password: DEMO_PASSWORD },
-          { label: "Kasir", email: "kasir@bunalaundry.id", password: DEMO_PASSWORD },
-          { label: "Operator", email: "operator@bunalaundry.id", password: DEMO_PASSWORD },
-          { label: "Partner", email: "partner@mitrasenja.id", password: DEMO_PASSWORD },
-        ];
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[1.1fr_1fr]">
@@ -30,12 +22,7 @@ export default async function LoginPage() {
         style={{ backgroundColor: "rgb(var(--surface))", borderRight: "1px solid rgb(var(--border))" }}
       >
         <div className="flex items-center gap-3">
-          <span
-            className="flex h-11 w-11 items-center justify-center rounded-xl text-lg font-bold"
-            style={{ backgroundColor: "rgb(var(--brand))", color: "rgb(var(--on-brand))" }}
-          >
-            B
-          </span>
+          <BrandMark className="h-11 w-11 text-lg" logoUrl={settings.logoUrl} name={settings.businessName} />
           <div>
             <p className="text-base font-semibold">{settings.businessName}</p>
             <p className="text-xs text-muted">{settings.tagline || "Sistem Manajemen Laundry"}</p>
@@ -73,19 +60,14 @@ export default async function LoginPage() {
       <section className="flex min-h-screen items-center justify-center px-4 py-10 sm:px-8">
         <div className="w-full max-w-md">
           <div className="mb-6 flex items-center gap-3 lg:hidden">
-            <span
-              className="flex h-10 w-10 items-center justify-center rounded-xl text-base font-bold"
-              style={{ backgroundColor: "rgb(var(--brand))", color: "rgb(var(--on-brand))" }}
-            >
-              B
-            </span>
+            <BrandMark className="h-10 w-10 text-base" logoUrl={settings.logoUrl} name={settings.businessName} />
             <div>
               <p className="text-sm font-semibold">{settings.businessName}</p>
               <p className="text-[11px] text-muted">{settings.tagline}</p>
             </div>
           </div>
 
-          <LoginForm demoAccounts={demoAccounts} />
+          <LoginForm />
         </div>
       </section>
     </div>

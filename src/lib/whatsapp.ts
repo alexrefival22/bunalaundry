@@ -2,7 +2,7 @@ import { prisma } from "./db";
 import { getSettings, type AppSettings } from "./settings";
 import { formatDate, formatDateTime, formatIDR } from "./format";
 import { PAYMENT_STATUS_LABELS, type NotificationEvent, type PaymentStatus } from "./constants";
-import { publicInvoiceUrl } from "./signed-link";
+import { publicInvoiceUrl, publicTrackUrl } from "./signed-link";
 
 /**
  * Optional WhatsApp integration.
@@ -12,26 +12,68 @@ import { publicInvoiceUrl } from "./signed-link";
  * what would have been sent, without a provider and without sending data out.
  */
 
+export type WhatsappProvider = "meta" | "fonnte" | "wablas";
+
 export type WhatsappConfig = {
   configured: boolean;
   simulated: boolean;
   sender: string;
   missing: string[];
+  provider: WhatsappProvider;
 };
 
-export function whatsappConfig(): WhatsappConfig {
-  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim() ?? "";
-  const accessToken = process.env.WHATSAPP_ACCESS_TOKEN?.trim() ?? "";
+/**
+ * Konfigurasi WhatsApp dibaca dari Pengaturan (database) untuk provider, token
+ * Fonnte/Wablas, dan nomor pengirim; kredensial Meta (Cloud API) dan flag
+ * simulasi tetap dibaca dari variabel environment.
+ */
+export function whatsappConfig(settings: AppSettings): WhatsappConfig {
+  const provider: WhatsappProvider =
+    settings.whatsappProvider === "fonnte" || settings.whatsappProvider === "wablas"
+      ? settings.whatsappProvider
+      : "meta";
   const missing: string[] = [];
-  if (!phoneNumberId) missing.push("WHATSAPP_PHONE_NUMBER_ID");
-  if (!accessToken) missing.push("WHATSAPP_ACCESS_TOKEN");
+  if (provider === "fonnte") {
+    if (!fonnteToken(settings)) missing.push("Token Fonnte");
+  } else if (provider === "wablas") {
+    if (!wablasToken(settings)) missing.push("Token Wablas");
+    if (!wablasApiUrl(settings)) missing.push("URL Wablas");
+  } else {
+    if (!process.env.WHATSAPP_PHONE_NUMBER_ID?.trim()) missing.push("WHATSAPP_PHONE_NUMBER_ID");
+    if (!process.env.WHATSAPP_ACCESS_TOKEN?.trim()) missing.push("WHATSAPP_ACCESS_TOKEN");
+  }
   return {
     configured: missing.length === 0,
-    simulated: (process.env.WHATSAPP_SIMULATE ?? "true") !== "false",
-    sender: process.env.WHATSAPP_SENDER?.trim() ?? "",
+    simulated: settings.whatsappSimulate,
+    sender: settings.whatsappSender,
     missing,
+    provider,
   };
 }
+
+/** Token Fonnte dari Pengaturan; fallback ke env untuk migrasi yang mulus. */
+export function fonnteToken(settings: AppSettings): string {
+  return settings.whatsappFonnteToken?.trim() || process.env.FONNTE_TOKEN?.trim() || "";
+}
+
+/** Token Wablas dari Pengaturan; fallback ke env untuk migrasi yang mulus. */
+export function wablasToken(settings: AppSettings): string {
+  return settings.whatsappWablasToken?.trim() || process.env.WABLAS_TOKEN?.trim() || "";
+}
+
+/**
+ * Base URL server Wablas (mis. `https://paris.wablas.com`) dari Pengaturan;
+ * fallback ke env. Wablas v2 memakai subdomain per akun (`xxx.wablas.com`).
+ */
+export function wablasApiUrl(settings: AppSettings): string {
+  return (settings.whatsappWablasUrl?.trim() || process.env.WABLAS_URL?.trim() || "").replace(/\/+$/, "");
+}
+
+export const WHATSAPP_PROVIDER_LABELS: Record<WhatsappProvider, string> = {
+  meta: "WhatsApp Cloud API (Meta)",
+  fonnte: "Fonnte",
+  wablas: "Wablas",
+};
 
 /** Normalises Indonesian numbers to the 62812… form used by the API. */
 export function normalizePhone(input: string | null | undefined): string {
@@ -133,8 +175,8 @@ export async function sendWhatsapp(params: SendParams): Promise<SendResult> {
     return { id: existing?.id ?? null, status: (existing?.status as SendStatus) ?? "SKIPPED" };
   }
 
-  const config = whatsappConfig();
-  if (!config.configured || settings.whatsappSimulate || config.simulated) {
+  const config = whatsappConfig(settings);
+  if (!config.configured || config.simulated) {
     const note = config.configured
       ? "Mode simulasi aktif — pesan tidak dikirim ke WhatsApp."
       : `Mode simulasi — kredensial belum diisi (${config.missing.join(", ")}).`;
@@ -146,48 +188,120 @@ export async function sendWhatsapp(params: SendParams): Promise<SendResult> {
   }
 
   try {
-    const response = await fetch(
-      `https://graph.facebook.com/v21.0/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${process.env.WHATSAPP_ACCESS_TOKEN}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          messaging_product: "whatsapp",
-          recipient_type: "individual",
-          to: recipient,
-          type: "text",
-          text: { preview_url: false, body: params.message },
-        }),
-      },
-    );
-    const payload = (await response.json().catch(() => ({}))) as {
-      messages?: { id?: string }[];
-      error?: { message?: string };
-    };
-    if (!response.ok) {
-      throw new Error(payload.error?.message ?? `WhatsApp API merespons HTTP ${response.status}.`);
-    }
+    const providerMessageId =
+      config.provider === "fonnte"
+        ? await sendViaFonnte(recipient, params.message, settings)
+        : config.provider === "wablas"
+          ? await sendViaWablas(recipient, params.message, settings)
+          : await sendViaMetaCloud(recipient, params.message);
     await prisma.notificationLog.update({
       where: { id: logId },
       data: {
         status: "SENT",
         attempts: 1,
-        providerMessageId: payload.messages?.[0]?.id ?? null,
+        providerMessageId,
         sentAt: new Date(),
       },
     });
     return { id: logId, status: "SENT" };
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Gagal mengirim pesan WhatsApp.";
+    const message = describeSendError(error);
     await prisma.notificationLog.update({
       where: { id: logId },
       data: { status: "FAILED", attempts: 1, error: message.slice(0, 500) },
     });
     return { id: logId, status: "FAILED", error: message };
   }
+}
+
+/** Sertakan kode penyebab untuk error jaringan (mis. ENOTFOUND) agar mudah dibaca. */
+function describeSendError(error: unknown): string {
+  if (!(error instanceof Error)) return "Gagal mengirim pesan WhatsApp.";
+  const cause = (error as { cause?: { code?: string } }).cause;
+  return cause?.code ? `${error.message} (${cause.code})` : error.message;
+}
+
+/** Kirim lewat WhatsApp Cloud API (Meta Graph, v21.0). */
+async function sendViaMetaCloud(to: string, message: string): Promise<string | null> {
+  const response = await fetch(
+    `https://graph.facebook.com/v21.0/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env.WHATSAPP_ACCESS_TOKEN}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to,
+        type: "text",
+        text: { preview_url: false, body: message },
+      }),
+    },
+  );
+  const payload = (await response.json().catch(() => ({}))) as {
+    messages?: { id?: string }[];
+    error?: { message?: string };
+  };
+  if (!response.ok) {
+    throw new Error(payload.error?.message ?? `WhatsApp API merespons HTTP ${response.status}.`);
+  }
+  return payload.messages?.[0]?.id ?? null;
+}
+
+/**
+ * Kirim lewat Fonnte (api.fonnte.com/send). `target` menerima format 628… yang
+ * sudah dinormalisasi, dan header `Authorization` berupa token perangkat Fonnte
+ * (tanpa prefix "Bearer").
+ */
+async function sendViaFonnte(to: string, message: string, settings: AppSettings): Promise<string | null> {
+  const token = fonnteToken(settings);
+  const response = await fetch("https://api.fonnte.com/send", {
+    method: "POST",
+    headers: {
+      Authorization: token,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ target: to, message }),
+  });
+  const payload = (await response.json().catch(() => ({}))) as {
+    status?: boolean;
+    id?: string;
+    reason?: string;
+    detail?: string;
+  };
+  if (!response.ok || payload.status === false) {
+    throw new Error(payload.reason ?? payload.detail ?? `Fonnte merespons HTTP ${response.status}.`);
+  }
+  return payload.id ?? null;
+}
+
+/**
+ * Kirim lewat Wablas (https://api.wablas.com/api/send-message). `phone` menerima
+ * format 628… yang sudah dinormalisasi, dan header `Authorization` berupa token
+ * perangkat Wablas (tanpa prefix "Bearer").
+ */
+async function sendViaWablas(to: string, message: string, settings: AppSettings): Promise<string | null> {
+  const token = wablasToken(settings);
+  const baseUrl = wablasApiUrl(settings);
+  const response = await fetch(`${baseUrl}/api/send-message`, {
+    method: "POST",
+    headers: {
+      Authorization: token,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ phone: to, message }),
+  });
+  const payload = (await response.json().catch(() => ({}))) as {
+    status?: boolean;
+    message?: string;
+    data?: { id?: string };
+  };
+  if (!response.ok || payload.status === false) {
+    throw new Error(payload.message ?? `Wablas merespons HTTP ${response.status}.`);
+  }
+  return payload.data?.id ?? null;
 }
 
 // ------------------------------------------------------ order notifications
@@ -230,6 +344,7 @@ export async function sendOrderNotification(input: OrderNotificationInput): Prom
     due: order.estimatedDoneAt ? formatDateTime(order.estimatedDoneAt) : "menyesuaikan antrean",
     business: settings.businessName,
     invoice_url: order.invoice ? publicInvoiceUrl(order.invoice.id) : "",
+    tracking_url: publicTrackUrl(order.orderNo),
   };
 
   const message = renderTemplate(settings.templates[input.event], vars).trim();

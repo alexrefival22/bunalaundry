@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { ChevronDown, LogOut, Menu, ShieldCheck, X } from "lucide-react";
+import { ChevronDown, Globe2, LogOut, Menu, ShieldCheck, X } from "lucide-react";
 import type { SessionUser } from "@/lib/auth";
 import { ROLE_LABELS } from "@/lib/constants";
 import { isActivePath, navForRole } from "@/lib/nav";
@@ -11,15 +11,18 @@ import { api } from "@/lib/http";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
+import { BrandMark } from "@/app/landing/brand-mark";
 import { ThemeToggle } from "./theme-toggle";
 
 export function AppShell({
   user,
   businessName,
+  logoUrl,
   children,
 }: {
   user: SessionUser;
   businessName: string;
+  logoUrl: string;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -55,7 +58,7 @@ export function AppShell({
         )}
         style={{ backgroundColor: "rgb(var(--surface))" }}
       >
-        <SidebarHeader user={user} businessName={businessName} onClose={() => setDrawerOpen(false)} />
+        <SidebarHeader businessName={businessName} logoUrl={logoUrl} onClose={() => setDrawerOpen(false)} />
         <SidebarNav pathname={pathname} role={user.role} />
         <div className="border-t px-4 py-3 text-[11px] text-muted">
           <p className="flex items-center gap-1.5">
@@ -141,23 +144,19 @@ export function AppShell({
   );
 }
 function SidebarHeader({
-  user,
   businessName,
+  logoUrl,
   onClose,
 }: {
-  user: SessionUser;
   businessName: string;
+  logoUrl: string;
   onClose: () => void;
 }) {
   return (
     <div className="flex h-16 items-center justify-between gap-2 border-b px-4">
-      <Link href={user.role === "PARTNER" ? "/portal" : "/dashboard"} className="flex items-center gap-2.5">
-        <span
-          className="flex h-9 w-9 items-center justify-center rounded-xl text-base font-bold"
-          style={{ backgroundColor: "rgb(var(--brand))", color: "rgb(var(--on-brand))" }}
-        >
-          B
-        </span>
+      {/* Brand mark goes to the public landing page; the menu below stays on the role home. */}
+      <Link href="/" className="flex items-center gap-2.5" title="Buka halaman utama">
+        <BrandMark className="h-9 w-9 text-base" logoUrl={logoUrl} name={businessName} />
         <span className="min-w-0">
           <span className="block truncate text-sm font-semibold">{businessName}</span>
           <span className="block text-[11px] text-muted">Sistem Manajemen Laundry</span>
@@ -175,6 +174,12 @@ function SidebarNav({ pathname, role }: { pathname: string; role: SessionUser["r
 
   return (
     <nav aria-label="Navigasi utama" className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+      <div>
+        <Link href="/" className="nav-item" title="Halaman publik Buna Laundry">
+          <Globe2 className="h-4 w-4 shrink-0" />
+          <span className="truncate">Landing Page</span>
+        </Link>
+      </div>
       {groups.map((group) => (
         <div key={group.label}>
           <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted">{group.label}</p>

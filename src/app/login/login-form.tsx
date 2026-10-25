@@ -6,9 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FormError, Input } from "@/components/ui/field";
 import { api, describeFieldErrors } from "@/lib/http";
 
-type DemoAccount = { label: string; email: string; password: string };
-
-export function LoginForm({ demoAccounts }: { demoAccounts: DemoAccount[] }) {
+export function LoginForm() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -74,32 +72,6 @@ export function LoginForm({ demoAccounts }: { demoAccounts: DemoAccount[] }) {
           Masuk
         </Button>
       </form>
-
-      {demoAccounts.length > 0 ? (
-        <div className="mt-6 border-t pt-4" style={{ borderColor: "rgb(var(--border))" }}>
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Akun demo</p>
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            {demoAccounts.map((account) => (
-              <button
-                key={account.email}
-                type="button"
-                onClick={() => {
-                  setEmail(account.email);
-                  setPassword(account.password);
-                  setError(null);
-                }}
-                className="btn btn-secondary btn-sm justify-start"
-                title={account.email}
-              >
-                {account.label}
-              </button>
-            ))}
-          </div>
-          <p className="mt-2 text-[11px] text-muted">
-            Klik peran untuk mengisi kredensial demo (hanya tampil di mode pengembangan).
-          </p>
-        </div>
-      ) : null}
     </div>
   );
 }

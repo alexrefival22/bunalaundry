@@ -174,6 +174,39 @@ export async function serviceOptions(category?: string | null) {
     },
   });
 }
+
+export type PublicServiceHighlight = {
+  id: string;
+  name: string;
+  category: string;
+  unit: string;
+  price: number;
+  estimatedHours: number;
+  description: string | null;
+};
+
+/**
+ * Ringkasan katalog untuk halaman publik (landing page).
+ * Hanya layanan aktif dan hanya kolom katalog — tidak pernah menyentuh pesanan,
+ * pelanggan, pembayaran, partner, atau invoice. Tidak menulis apa pun.
+ */
+export async function publicServiceHighlights(limit = 6): Promise<PublicServiceHighlight[]> {
+  return prisma.service.findMany({
+    where: { active: true },
+    orderBy: [{ category: "asc" }, { price: "asc" }],
+    take: Math.min(Math.max(Math.trunc(Number.isFinite(limit) ? limit : 6), 1), 24),
+    select: {
+      id: true,
+      name: true,
+      category: true,
+      unit: true,
+      price: true,
+      estimatedHours: true,
+      description: true,
+    },
+  });
+}
+
 // ---------------------------------------------------------------- mutations
 
 function slugCode(name: string): string {

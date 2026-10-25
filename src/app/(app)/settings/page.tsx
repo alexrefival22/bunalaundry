@@ -11,7 +11,15 @@ export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
   const user = await requirePermission("settings.view");
-  const [settings, whatsapp] = await Promise.all([getSettings(), Promise.resolve(whatsappConfig())]);
+  const settings = await getSettings();
+  const whatsapp = whatsappConfig(settings);
+  const canManage = can(user.role, "settings.manage");
+
+  // Token Fonnte adalah rahasia: hanya ditampilkan kepada OWNER; peran lain
+  // (mis. admin yang bisa melihat pengaturan) menerima nilai ter-redaksi.
+  const initialForForm = canManage
+    ? settings
+    : { ...settings, whatsappFonnteToken: "", whatsappWablasToken: "" };
 
   return (
     <>
@@ -28,9 +36,9 @@ export default async function SettingsPage() {
       />
 
       <SettingsForm
-        initial={settings}
+        initial={initialForForm}
         defaultTemplates={DEFAULT_TEMPLATES}
-        canManage={can(user.role, "settings.manage")}
+        canManage={canManage}
         whatsapp={whatsapp}
       />
     </>

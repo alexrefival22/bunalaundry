@@ -57,6 +57,7 @@ Akun demo (semua password `Buna12345!`):
 | Skrip | Fungsi |
 | --- | --- |
 | `npm run dev` / `build` / `start` | Next.js |
+| `npm run build:local` / `start:local` | Build & serve dengan output `.next-local` (hindari `EBUSY`/`EINVAL` karena OneDrive mengunci `.next`); lihat `scripts/next-build-local.ps1` |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm test` | Vitest: unit test pricing, format WIB, validasi Zod, operasional partner, invoice partner, throttle login, penomoran, snapshot invoice pesanan & partner, PDF invoice pesanan & partner, guard hapus/ubah pesanan |
 | `npm run db:start` / `db:stop` / `db:status` | Kontrol cluster PostgreSQL lokal (`scripts/pg.ps1`) |
@@ -76,13 +77,18 @@ prisma/
 scripts/pg.ps1             # start/stop cluster PostgreSQL lokal
 scripts/backup.ps1         # backup pg_dump -Fc + retensi + verifikasi + log (npm run db:backup)
 src/
+  app/page.tsx             # landing page marketing publik untuk semua pengunjung (termasuk yang sudah login)
+  app/landing/             # komponen seksi landing (nav, hero, keunggulan, layanan, harga, cara kerja, FAQ, CTA, footer)
+  app/lacak/               # halaman lacak pesanan publik (input nomor pesanan, tanpa login)
   app/(app)/               # area login: dashboard, orders, customers, services,
                            # payments, invoices, partners, partner-ops,
                            # partner-invoices, expenses, reports, targets,
                            # whatsapp, users, settings, audit, portal
+                           # (sidebar punya tautan "Landing Page" ke `/`)
   app/i/[token]/           # invoice publik (tautan bertanda tangan)
   app/api/                 # route handler JSON (termasuk /api/reports/export,
-                           # /api/partner-ops/*, /api/partner-invoices/*, PDF invoice)
+                           # /api/partner-ops/*, /api/partner-invoices/*, PDF invoice,
+                           # /api/track untuk status pesanan publik)
   components/ui/           # primitif UI (button, card, table, modal, toast, ...)
   components/invoice/      # dokumen invoice siap cetak
   components/partner/      # dokumen invoice rekap partner siap cetak
@@ -187,6 +193,7 @@ src/
 | 5.5 | Ekspor PDF native invoice (`GET /api/invoices/[id]/pdf`) + tombol Unduh PDF | Selesai |
 | 5.6 | PDF native + notifikasi WhatsApp invoice partner, index komposit query partner, detail invoice di portal, guard ubah pesanan tertagih | Selesai |
 | 5.6+ | Snapshot dokumen invoice partner (`PartnerInvoice.snapshot`): halaman & PDF tetap sama walau partner/pengaturan berubah atau invoice di-VOID | Selesai |
+| 5.7 | Landing page publik di `/` (konten dari data usaha + katalog layanan aktif, tanpa klaim fitur yang belum ada) | Selesai |
 
 > Catatan lanjutan antar sesi kerja (ringkasan status, keputusan desain Tahap 4b, backlog
 > Tahap 5, dan resep QA runtime) ada di [`PROGRESS.md`](./PROGRESS.md).
@@ -195,6 +202,7 @@ src/
 
 | Halaman | Fungsi |
 | --- | --- |
+| `/` | Landing page publik (semua pengunjung); saat sudah login tombolnya menjadi **Buka Dashboard** ke `/dashboard` atau `/portal` |
 | `/settings` | Identitas bisnis, prefix dokumen, pajak & kebijakan diskon, branding invoice, template WhatsApp |
 | `/users` | Akun staf & partner: role, status, reset password, proteksi Owner terakhir |
 | `/audit` | Jejak aktivitas (aktor, aksi, entitas, before/after) dengan filter |
@@ -209,6 +217,16 @@ src/
 
 Catatan:
 
+- **Landing page `/`** adalah satu-satunya halaman yang boleh diindeks mesin pencari. Layanan &
+  harga diambil lewat `publicServiceHighlights()` (`src/lib/services.ts`, hanya baris `active: true`,
+  urut kategori lalu harga); kolom kontak hanya tampil bila diisi di `/settings`, dan CTA pemesanan
+  diarahkan ke WhatsApp hanya bila nomor valid (8–15 digit). Landing tetap tampil (dengan empty state)
+  walau database mati; seksi Layanan/Harga dan tautan `#harga` otomatis hilang bila tidak ada layanan
+  aktif. Area login `(app)`, `/login`, dan `/lacak` diberi `noindex` lewat metadata masing-masing.
+- **Lacak pesanan publik** tersedia di `/lacak` (input nomor pesanan, tanpa login) lewat `GET /api/track`
+  (`src/lib/tracking.ts`). Endpoint ini hanya mengembalikan kolom non-sensitif (status, tanggal, nama
+  pelanggan, rincian layanan, status bayar — tanpa total, diskon, no. HP, atau alamat) dan dibatasi
+  rate-limit per IP (`rateLimit` di `src/lib/api.ts`).
 - **Ekspor Excel** memakai `exceljs` di server (`/api/reports/export`) dan mencatat
   `REPORT_EXPORT` di audit log. Tombolnya hanya tampil untuk role dengan izin
   `reports.export`.
@@ -217,6 +235,12 @@ Catatan:
   `GET /api/partner-invoices/[id]/pdf`, tombol *Unduh PDF*) yang dirender dengan `pdf-lib`
   (`pdf-kit.ts` dipakai bersama). Akun portal partner mengunduh invoice miliknya lewat
   `/api/portal/invoices/[id]/pdf`.
+- **Aset logo:** logo invoice ditampilkan dengan `object-contain` (web) dan `drawImage` (PDF) yang
+  memusatkan **seluruh kanvas gambar**. Agar logo tampak tepat di tengah pada invoice web maupun PDF,
+  unggah logo yang sudah di-crop rapat (**tanpa ruang transparan/putih yang tidak simetris** di
+  sekelilingnya). PDF native (`pdf-lib`) hanya menanamkan **PNG/JPEG** — logo **WebP** tidak muncul
+  di file PDF hasil export (hanya di web). Sistem mempertahankan rasio aspek (tanpa distorsi/
+  pemotongan); file asli tidak pernah diedit — yang disimpan adalah salinan di `public/uploads/`.
 - **Hapus pesanan permanen** hanya untuk Owner dan hanya pada pesanan batal tanpa
   pembayaran/invoice (tombol *Hapus permanen* di detail pesanan); aturan lengkapnya ada di
   bagian "Aturan bisnis penting".

@@ -13,6 +13,8 @@ type BusinessInfo = {
   footer: string;
   terms: string;
   accentColor: string;
+  logoUrl?: string;
+  showLogo?: boolean;
 };
 
 /** Dokumen invoice partner yang siap dicetak / disimpan sebagai PDF. */
@@ -33,9 +35,27 @@ export function PartnerInvoiceDocument({
     <section className="card mx-auto max-w-4xl p-6 print:rounded-none print:border-0 print:shadow-none">
       <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-4">
         <div className="min-w-0">
-          <h1 className="text-lg font-semibold" style={{ color: business.accentColor }}>
-            {business.name}
-          </h1>
+          <div className="flex items-center gap-3">
+            {business.showLogo && business.logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={business.logoUrl}
+                alt={business.name}
+                className="h-12 w-12 shrink-0 rounded-lg object-contain"
+              />
+            ) : (
+              <span
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-lg font-bold text-white"
+                style={{ backgroundColor: business.accentColor }}
+                aria-hidden="true"
+              >
+                {business.name.trim().charAt(0).toUpperCase() || "B"}
+              </span>
+            )}
+            <h1 className="text-lg font-semibold" style={{ color: business.accentColor }}>
+              {business.name}
+            </h1>
+          </div>
           {business.address ? <p className="mt-1 text-xs text-muted">{business.address}</p> : null}
           <p className="text-xs text-muted">{[business.phone, business.email].filter(Boolean).join(" · ")}</p>
         </div>
@@ -90,9 +110,8 @@ export function PartnerInvoiceDocument({
                 <tr style={{ backgroundColor: "rgb(var(--surface-muted))" }}>
                   <Td colSpan={5}>
                     <span className="text-sm font-medium">{order.orderNo}</span>
-                    <span className="text-xs text-muted">
-                      {" "}
-                      · {formatDate(order.receivedAt)} · total {formatIDR(order.total)} · dibayar{" "}
+                    <span className="block text-xs text-muted">
+                      {formatDate(order.receivedAt)} · total {formatIDR(order.total)} · dibayar{" "}
                       {formatIDR(order.paidAmount)}
                     </span>
                   </Td>

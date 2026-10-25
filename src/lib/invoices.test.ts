@@ -15,6 +15,7 @@ const SETTINGS: AppSettings = {
   email: "halo@bunalaundry.id",
   address: "Jl. Mawar 1, Jakarta",
   logoUrl: "/uploads/logo.png",
+  heroImage: "",
   timezone: "Asia/Jakarta",
   currency: "IDR",
   orderPrefix: "BL-ORD",
@@ -35,6 +36,10 @@ const SETTINGS: AppSettings = {
   whatsappEnabled: true,
   whatsappSimulate: true,
   whatsappSender: "081200000000",
+  whatsappProvider: "meta",
+  whatsappFonnteToken: "",
+  whatsappWablasToken: "",
+  whatsappWablasUrl: "",
   notifyOnStatusChange: true,
   templates: DEFAULT_TEMPLATES,
 };

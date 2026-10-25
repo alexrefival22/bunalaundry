@@ -9,6 +9,7 @@ export type AppSettings = {
   email: string;
   address: string;
   logoUrl: string;
+  heroImage: string;
   timezone: string;
   currency: string;
   orderPrefix: string;
@@ -29,13 +30,17 @@ export type AppSettings = {
   whatsappEnabled: boolean;
   whatsappSimulate: boolean;
   whatsappSender: string;
+  whatsappProvider: "meta" | "fonnte" | "wablas";
+  whatsappFonnteToken: string;
+  whatsappWablasToken: string;
+  whatsappWablasUrl: string;
   notifyOnStatusChange: boolean;
   templates: Record<NotificationEvent, string>;
 };
 
 export const DEFAULT_TEMPLATES: Record<NotificationEvent, string> = {
   ORDER_RECEIVED:
-    "Halo {customer}, terima kasih telah menggunakan {business}.\n\nPesanan {order_no} sudah kami terima.\nEstimasi selesai: {due}\nTotal pesanan: {total}\n\nKami akan menginformasikan kembali ketika laundry siap.",
+    "Halo {customer}, terima kasih telah menggunakan {business}.\n\nPesanan {order_no} sudah kami terima.\nEstimasi selesai: {due}\nTotal pesanan: {total}\n\nCek status pesanan di: {tracking_url}",
   READY:
     "Halo {customer}, kabar baik! Laundry Anda dengan nomor pesanan {order_no} sudah selesai dan siap diambil.\n\nTotal pesanan: {total}\nStatus pembayaran: {payment_status}\n\nTerima kasih telah menggunakan {business}.",
   DELIVERING:
@@ -58,6 +63,7 @@ const DEFAULTS: Record<string, string> = {
   "business.email": "",
   "business.address": "",
   "business.logoUrl": "",
+  "business.heroImage": "",
   "business.timezone": "Asia/Jakarta",
   "business.currency": "IDR",
   "business.orderPrefix": "BL-ORD",
@@ -78,6 +84,10 @@ const DEFAULTS: Record<string, string> = {
   "whatsapp.enabled": "true",
   "whatsapp.simulate": "true",
   "whatsapp.sender": "",
+  "whatsapp.provider": "meta",
+  "whatsapp.fonnteToken": "",
+  "whatsapp.wablasToken": "",
+  "whatsapp.wablasUrl": "",
   "whatsapp.notifyOnStatusChange": "true",
   "whatsapp.templates": JSON.stringify(DEFAULT_TEMPLATES),
 };
@@ -121,6 +131,7 @@ export async function getSettings(): Promise<AppSettings> {
     email: get("business.email") ?? "",
     address: get("business.address") ?? "",
     logoUrl: get("business.logoUrl") ?? "",
+    heroImage: get("business.heroImage") ?? "",
     timezone: get("business.timezone") ?? "Asia/Jakarta",
     currency: get("business.currency") ?? "IDR",
     orderPrefix: get("business.orderPrefix") ?? "BL-ORD",
@@ -141,6 +152,13 @@ export async function getSettings(): Promise<AppSettings> {
     whatsappEnabled: bool(get("whatsapp.enabled"), true),
     whatsappSimulate: bool(get("whatsapp.simulate"), true),
     whatsappSender: get("whatsapp.sender") ?? "",
+    whatsappProvider: (() => {
+      const raw = get("whatsapp.provider");
+      return raw === "fonnte" || raw === "wablas" ? raw : "meta";
+    })(),
+    whatsappFonnteToken: get("whatsapp.fonnteToken") ?? "",
+    whatsappWablasToken: get("whatsapp.wablasToken") ?? "",
+    whatsappWablasUrl: get("whatsapp.wablasUrl") ?? "",
     notifyOnStatusChange: bool(get("whatsapp.notifyOnStatusChange"), true),
     templates: parseTemplates(map.get("whatsapp.templates")),
   };

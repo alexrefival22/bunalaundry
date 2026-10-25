@@ -21,10 +21,10 @@
     "db:status": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/pg.ps1 status",
     "db:backup": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backup.ps1",
     "test": "vitest run",
-    "test:watch": "vitest"
-  },
-  "prisma": {
-    "seed": "tsx prisma/seed.ts"
+    "test:watch": "vitest",
+    "postinstall": "prisma skills sync || exit 0",
+    "build:local": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/next-build-local.ps1",
+    "start:local": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/next-start-local.ps1"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",

@@ -92,7 +92,11 @@ export default async function PartnerInvoiceDetailPage({ params }: Params) {
 
       <PartnerInvoiceDocument
         detail={detail}
-        business={partnerInvoiceBusiness(detail, settings)}
+        business={{
+          ...partnerInvoiceBusiness(detail, settings),
+          logoUrl: settings.logoUrl,
+          showLogo: settings.invoiceLogoEnabled && Boolean(settings.logoUrl),
+        }}
         statusLabel={statusLabel}
         statusTone={PARTNER_INVOICE_STATUS_TONES[invoice.status as keyof typeof PARTNER_INVOICE_STATUS_TONES] ?? "neutral"}
       />
