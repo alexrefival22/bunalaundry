@@ -83,3 +83,5 @@ Verdict: siap untuk review kode dan persiapan staging; NO-GO production sampai P
 - Validasi database nyata, locking dua worker, rollback nyata, restart proses, UI browser, dan gateway live: NOT TESTED. Checklist P0 tetap wajib.
 
 Build akhir sesudah seluruh perubahan kode: PASS (npm run build, exit 0; 31/31 static pages).
+
+Pembaruan validasi lokal 30 Oktober 2026: 12/12 skenario PostgreSQL nyata dan 6/6 pemeriksaan HTTP lokal PASS. Migrasi sudah diterapkan hanya pada cluster tes terisolasi. Lihat BUNA-WHATSAPP-GATEWAY-LOCAL-VALIDATION.md untuk bukti dan batasan terbaru; NOT TESTED database lokal di atas adalah status historis tahap implementasi.

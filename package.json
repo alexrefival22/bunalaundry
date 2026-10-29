@@ -25,7 +25,9 @@
     "test:watch": "vitest",
     "postinstall": "prisma skills sync || exit 0",
     "build:local": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/next-build-local.ps1",
-    "start:local": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/next-start-local.ps1"
+    "start:local": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/next-start-local.ps1",
+    "test:whatsapp:db": "tsx scripts/whatsapp-db-validation.ts",
+    "test:whatsapp:http": "tsx scripts/whatsapp-http-validation.ts"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",
