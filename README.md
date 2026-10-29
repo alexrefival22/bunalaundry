@@ -38,6 +38,10 @@ npm run dev           # http://localhost:3000
 DATABASE_URL="postgresql://postgres:PASSWORD@127.0.0.1:5433/buna_laundry?schema=public"
 SESSION_SECRET="32+ karakter acak"
 APP_URL="http://localhost:3000"
+# Produksi: path absolut di luar .next/standalone
+UPLOAD_DIR="/home/USER/buna/storage/uploads"
+# Opsional: HMAC khusus tautan tracking/QRIS (fallback ke SESSION_SECRET)
+TRACKING_TOKEN_SECRET="32+ karakter acak"
 ```
 
 Akun demo (semua password `Buna12345!`):
@@ -240,7 +244,8 @@ Catatan:
   unggah logo yang sudah di-crop rapat (**tanpa ruang transparan/putih yang tidak simetris** di
   sekelilingnya). PDF native (`pdf-lib`) hanya menanamkan **PNG/JPEG** — logo **WebP** tidak muncul
   di file PDF hasil export (hanya di web). Sistem mempertahankan rasio aspek (tanpa distorsi/
-  pemotongan); file asli tidak pernah diedit — yang disimpan adalah salinan di `public/uploads/`.
+  pemotongan); file asli tidak pernah diedit — yang disimpan adalah salinan di `UPLOAD_DIR`
+  (direktori persisten di luar folder build).
 - **Hapus pesanan permanen** hanya untuk Owner dan hanya pada pesanan batal tanpa
   pembayaran/invoice (tombol *Hapus permanen* di detail pesanan); aturan lengkapnya ada di
   bagian "Aturan bisnis penting".

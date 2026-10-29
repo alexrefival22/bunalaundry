@@ -85,9 +85,16 @@ npm run build                     # = prisma generate && next build → .next/st
 
 # salin aset statis ke folder standalone (WAJIB)
 mkdir -p .next/standalone/.next
-cp -r .next/static .next/standalone/.next/static
-cp -r public .next/standalone/public
+cp -r .next/static/. .next/standalone/.next/static/
+cp -r public/. .next/standalone/public/
+
+# jangan membawa secret lokal ke artefak deploy
+rm -f .next/standalone/.env .next/standalone/.env.local \
+      .next/standalone/.env.production .next/standalone/.env.production.local
 ```
+
+> `npm run build` juga menjalankan `postbuild` yang menghapus file `.env*` dari folder standalone;
+> perintah `rm` di atas adalah lapisan pengaman tambahan.
 
 > **Fallback bila `npm run build` kehabisan memori (OOM):**
 > build di komputer lokal, lalu SFTP unggah hasil `.next/standalone`, `.next/static`, dan `public`
@@ -99,6 +106,8 @@ cp -r public .next/standalone/public
 
 1. cPanel → **Setup Node.js Application** → **Create Application**.
 2. **Application root / working directory** → arahkan ke `~/buna/.next/standalone` (folder hasil build).
+   Alternatif: gunakan root repo `~/buna` dengan `server.js` wrapper di root yang memuat
+   `.next/standalone/server.js` (lihat `BUNA-STAGING-DEPLOYMENT-PRECHECK.md`).
 3. **Application startup file** → `server.js` (entry standalone; ia membaca `PORT` yang disediakan panel).
    - Bila panel Anda memakai "startup command" alih-alih file: isi `node server.js`.
 4. **Node.js version** → pilih 20 / 22 / 24.
@@ -115,6 +124,9 @@ cp -r public .next/standalone/public
 | `DATABASE_URL` | ✔ | Dari langkah 2 |
 | `SESSION_SECRET` | ✔ | String acak 32+ karakter. Buat: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
 | `APP_URL` | ✔ | `https://domain-anda` (tanpa `/` di akhir) — basis tautan invoice publik |
+| `UPLOAD_DIR` | ✔ (produksi) | Path **absolut** di luar folder build, mis. `/home/USER/buna/storage/uploads`. Tanpa ini, build standalone memakai `<root>/storage/uploads` (di luar `.next`) |
+| `TRACKING_TOKEN_SECRET` | Disarankan | HMAC khusus token tracking/QRIS. Bila kosong, memakai `SESSION_SECRET`. 32+ karakter acak |
+| `TRACKING_TOKEN_SECRET_PREVIOUS` | Opsional | Hanya saat rotasi: nilai secret lama agar tautan lama tetap valid sementara |
 | `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN` | Opsional | Hanya bila memakai provider WhatsApp Cloud API (Meta) |
 | `FONNTE_TOKEN`, `WABLAS_TOKEN`, `WABLAS_URL` | Opsional (fallback) | Token/provider/nomor WhatsApp **diisi lewat UI `/settings`** |
 
@@ -136,11 +148,38 @@ cp -r public .next/standalone/public
 
 ---
 
-## 8. Penyimpanan file upload (logo & gambar hero)
+## 8. Penyimpanan file upload (logo, hero, QRIS)
 
-- Logo dan gambar hero disimpan di `public/uploads/` dan disajikan lewat `/api/logo/[name]` dan
-  `/api/hero/[name]` (dibaca langsung dari disk), jadi **tidak bergantung pada static handler**.
-- Saat redeploy, **jangan menimpa folder `public/uploads`** agar logo/hero tidak hilang.
+- Semua unggahan disimpan di direktori persisten yang ditentukan `UPLOAD_DIR`, **di luar**
+  `.next/standalone`. Bila `UPLOAD_DIR` kosong dan aplikasi dijalankan dari `.next/standalone`,
+  default-nya `<root>/storage/uploads` (tetap di luar folder build).
+- Disajikan lewat `/api/logo/[name]`, `/api/hero/[name]`, dan `/api/qris/[name]` (dibaca dari disk).
+  Nama file di-whitelist dan path traversal ditolak.
+- **Migrasi sekali dari lokasi lama** (sebelum redeploy berikutnya):
+  ```bash
+  cd ~/buna
+  export UPLOAD_DIR="$HOME/buna/storage/uploads"
+  bash scripts/uploads.sh migrate .next/standalone/public/uploads
+  ```
+  File lama tetap bisa dibaca lewat fallback `public/uploads` sampai build berikutnya menghapusnya.
+- **Backup & restore**:
+  ```bash
+  export UPLOAD_DIR="$HOME/buna/storage/uploads"
+  export BACKUP_DIR="$HOME/buna/backups/uploads"
+
+  # Backup (buat sebelum deploy/rotasi)
+  bash scripts/uploads.sh backup
+
+  # Restore (aplikasi sebaiknya dihentikan sementara)
+  bash scripts/uploads.sh restore "$BACKUP_DIR/uploads-YYYYMMDD-HHMMSS.tar.gz"
+  ```
+  Simpan arsip di luar `~/buna` atau unduh via SFTP agar tidak ikut terhapus.
+- Pastikan direktori dapat ditulis proses Node (cPanel → File Manager → permissions, biasanya `755`
+  untuk folder dan `644` untuk file, owner user aplikasi).
+- **Rotasi token tracking/QRIS:** tautan baru memakai `TRACKING_TOKEN_SECRET`. Jika sebelumnya token
+  ditandatangani dengan `SESSION_SECRET`, set `TRACKING_TOKEN_SECRET_PREVIOUS=<SESSION_SECRET lama>`
+  selama masa transisi, lalu hapus setelah tautan lama tidak dipakai. Tanpa `_PREVIOUS`, tautan lama
+  akan ditolak `403`.
 
 ---
 
@@ -155,9 +194,11 @@ cd ~/buna
 
 # 0. Env yang dibutuhkan saat build/migrate (env cPanel TIDAK otomatis ada di shell SSH)
 export DATABASE_URL='postgresql://USER:PASS@localhost:5432/bunalaundry?schema=public'
+export UPLOAD_DIR="$HOME/buna/storage/uploads"
+export BACKUP_DIR="$HOME/buna/backups/uploads"
 
-# 1. Backup logo & gambar hero yang sudah di-upload (runtime, bukan dari git)
-cp -a .next/standalone/public/uploads /tmp/buna-uploads-backup
+# 1. Backup unggahan (logo, hero, QRIS) — runtime, bukan dari git
+bash scripts/uploads.sh backup
 
 # 2. Ambil perubahan kode
 git pull
@@ -175,18 +216,15 @@ npm run build
 cp -r .next/static/. .next/standalone/.next/static/
 cp -r public/. .next/standalone/public/
 
-# 7. Pulihkan uploads (logo & gambar hero) agar tidak hilang
-cp -a /tmp/buna-uploads-backup/. .next/standalone/public/uploads/
-
-# 8. Restart aplikasi
+# 7. Restart aplikasi
 # cPanel → Setup Node.js Application → aplikasi Anda → Restart
 ```
 
 - **Wajib `export DATABASE_URL`** karena `prisma generate` (bagian dari `npm run build`) dan
   `npx prisma migrate deploy` membacanya dari environment; env yang di-set di panel tidak ter-propagasi
   ke shell SSH.
-- **Backup `public/uploads`** (langkah 1 & 7) wajib, karena `npm run build` meregenerasi
-  `.next/standalone` sehingga logo/hero yang tersimpan saat runtime ikut terhapus.
+- **Backup `UPLOAD_DIR`** sebelum deploy tetap wajib sebagai jaring pengaman, meski folder upload
+  sekarang berada di luar `.next/standalone` dan tidak ikut terhapus oleh build.
 - `npx prisma generate` terpisah tidak diperlukan (`npm run build` sudah memanggilnya).
 - Jangan memakai `cp -r public .next/standalone/public` tanpa `/.` — folder akan menumpuk menjadi
   `.next/standalone/public/public/`.
@@ -201,4 +239,5 @@ cp -a /tmp/buna-uploads-backup/. .next/standalone/public/uploads/
 | `prisma migrate` gagal | host/port/`sslmode` salah; user tanpa hak | Sesuaikan `DATABASE_URL` dengan info di cPanel → PostgreSQL Databases |
 | Notifikasi WhatsApp `SIMULATED` | Mode simulasi masih aktif | Matikan mode simulasi di `/settings` |
 | Notifikasi `fetch failed (ENOTFOUND)` | Subdomain Wablas salah | Isi ulang "URL Server Wablas" di `/settings` sesuai dashboard Wablas |
-| Logo/gambar hero tidak tampil | `public/uploads` tertimpa saat redeploy | Restore folder `public/uploads` lalu restart |
+| Logo/hero/QRIS tidak tampil | `UPLOAD_DIR` salah, tidak dapat ditulis, atau file lama belum dimigrasi | Periksa env & permission, jalankan `bash scripts/uploads.sh migrate`, lalu restart |
+| QRIS terbuka tapi tanpa rincian pembayaran | Pelanggan memakai link lama tanpa token (`?orderNo=`) | Kirim ulang tautan dari WhatsApp/notifikasi; rincian pembayaran wajib token |

@@ -15,17 +15,22 @@ export default async function SettingsPage() {
   const whatsapp = whatsappConfig(settings);
   const canManage = can(user.role, "settings.manage");
 
-  // Token Fonnte adalah rahasia: hanya ditampilkan kepada OWNER; peran lain
-  // (mis. admin yang bisa melihat pengaturan) menerima nilai ter-redaksi.
+  // Token Fonnte/Wablas dan nomor konfirmasi QRIS bersifat rahasia: hanya
+  // ditampilkan kepada OWNER; peran lain menerima nilai ter-redaksi.
   const initialForForm = canManage
     ? settings
-    : { ...settings, whatsappFonnteToken: "", whatsappWablasToken: "" };
+    : {
+        ...settings,
+        whatsappFonnteToken: "",
+        whatsappWablasToken: "",
+        qrisWhatsappNumber: "",
+      };
 
   return (
     <>
       <PageHeader
         title="Pengaturan"
-        description="Identitas bisnis, kebijakan diskon & pajak, tampilan invoice, dan template pesan WhatsApp."
+        description="Identitas bisnis, pembayaran QRIS, kebijakan diskon & pajak, tampilan invoice, dan template pesan WhatsApp."
         breadcrumb={[{ label: "Dashboard", href: "/dashboard" }, { label: "Pengaturan" }]}
         actions={
           <span className="flex items-center gap-1.5 text-xs text-muted">

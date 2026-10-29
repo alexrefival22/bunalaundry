@@ -5,12 +5,14 @@ import { getSettings } from "@/lib/settings";
 import { BrandMark } from "../landing/brand-mark";
 import { TrackingForm } from "./tracking-form";
 import { publicActivity } from "@/lib/public-activity-data";
+import { resolveTrackingLookup } from "@/lib/tracking-lookup";
 import { ActivityTicker } from "./activity-ticker";
 
 export const metadata: Metadata = {
   title: "Lacak Pesanan",
   description: "Pantau status dan estimasi selesai cucian Buna Laundry menggunakan nomor pesanan Anda.",
   robots: { index: false, follow: false },
+  referrer: "no-referrer",
 };
 
 export const dynamic = "force-dynamic";
@@ -18,11 +20,18 @@ export const dynamic = "force-dynamic";
 export default async function TrackPage({
   searchParams,
 }: {
-  searchParams: Promise<{ orderNo?: string; orderno?: string }>;
+  searchParams: Promise<{ t?: string; orderNo?: string; orderno?: string }>;
 }) {
   const params = await searchParams;
-  // Toleransi huruf kecil (`orderno`) agar link tetap mengisi otomatis.
-  const orderNo = (params.orderNo ?? params.orderno ?? "").trim();
+  // Token bertanda tangan (?t=) diprioritaskan; `orderNo` dipertahankan agar
+  // tautan lama tetap berfungsi. `orderno` ditoleransi untuk input manual.
+  const lookup = resolveTrackingLookup({
+    token: params.t,
+    orderNo: params.orderNo ?? params.orderno,
+  });
+  const lookupError = !lookup.ok && lookup.error !== "missing" ? lookup.error : null;
+  const orderNo = lookup.ok ? lookup.orderNo : "";
+  const initialToken = lookup.ok && lookup.viaToken ? params.t?.trim() ?? null : null;
   const activities = await publicActivity().catch(() => []);
   let businessName = "Buna Laundry";
   let logoUrl = "";
@@ -68,7 +77,11 @@ export default async function TrackPage({
         </div>
 
         <div className="mt-8">
-          <TrackingForm initialOrderNo={orderNo} />
+          <TrackingForm
+            initialOrderNo={orderNo}
+            initialToken={initialToken}
+            lookupError={lookupError}
+          />
         </div>
         <ActivityTicker activities={activities} />
       </main>

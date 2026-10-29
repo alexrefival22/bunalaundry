@@ -1,7 +1,4 @@
-import { readFile } from "fs/promises";
-import path from "path";
-
-const UPLOAD_DIR = path.join(process.cwd(), "public", "uploads");
+import { readUploadFile } from "@/lib/upload-paths";
 
 const CONTENT_TYPE_BY_EXT: Record<string, string> = {
   png: "image/png",
@@ -12,8 +9,8 @@ const CONTENT_TYPE_BY_EXT: Record<string, string> = {
 const NAME_PATTERN = /^hero-[A-Za-z0-9-]+\.(png|jpg|webp)$/;
 
 /**
- * Serves an uploaded hero image stored under `public/uploads`. Uploaded files
- * are not part of the build-time static manifest, so they are read from disk.
+ * Serves an uploaded hero image from the persistent upload directory (with the
+ * legacy `public/uploads` fallback). The name whitelist prevents traversal.
  */
 export async function GET(_request: Request, { params }: { params: Promise<{ name: string }> }) {
   const { name } = await params;
@@ -22,15 +19,14 @@ export async function GET(_request: Request, { params }: { params: Promise<{ nam
   const ext = name.slice(name.lastIndexOf(".") + 1);
   const contentType = CONTENT_TYPE_BY_EXT[ext] ?? "application/octet-stream";
 
-  try {
-    const buffer = await readFile(path.join(UPLOAD_DIR, name));
-    return new Response(buffer, {
-      headers: {
-        "content-type": contentType,
-        "cache-control": "public, max-age=31536000, immutable",
-      },
-    });
-  } catch {
-    return new Response(null, { status: 404 });
-  }
+  const buffer = await readUploadFile(name);
+  if (!buffer) return new Response(null, { status: 404 });
+
+  return new Response(new Uint8Array(buffer), {
+    headers: {
+      "content-type": contentType,
+      "cache-control": "public, max-age=31536000, immutable",
+      "x-content-type-options": "nosniff",
+    },
+  });
 }

@@ -42,6 +42,11 @@ const SETTINGS: AppSettings = {
   whatsappWablasUrl: "",
   notifyOnStatusChange: true,
   templates: DEFAULT_TEMPLATES,
+  qrisEnabled: false,
+  qrisImage: "",
+  qrisMerchantName: "",
+  qrisInstructions: "",
+  qrisWhatsappNumber: "",
 };
 
 function makeOrder(overrides: Record<string, unknown> = {}): InvoiceOrder {

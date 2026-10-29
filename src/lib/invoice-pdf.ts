@@ -2,6 +2,7 @@ import { PDFDocument, StandardFonts, rgb, type RGB } from "pdf-lib";
 import { formatDate, formatDateTime, formatIDR, formatQty } from "./format";
 import { PAYMENT_STATUS_LABELS, paymentMethodLabel, type PaymentStatus } from "./constants";
 import type { InvoiceSnapshot } from "./invoices";
+import { publicTrackUrl } from "./signed-link";
 import {
   BOTTOM_LIMIT,
   CONTENT_WIDTH,
@@ -43,6 +44,14 @@ export type InvoicePdfInput = {
 /** Nama file unduhan yang aman untuk semua sistem operasi. */
 export function invoicePdfFileName(invoiceNo: string): string {
   return pdfFileName(invoiceNo, "invoice");
+}
+
+function trackingUrlFor(orderNo: string): string {
+  try {
+    return publicTrackUrl(orderNo);
+  } catch {
+    return "";
+  }
 }
 
 /** Merender invoice menjadi PDF A4 (satu atau beberapa halaman). */
@@ -306,6 +315,8 @@ export async function renderInvoicePdf(input: InvoicePdfInput): Promise<Uint8Arr
 
   // ---------------------------------------------------------------- catatan & footer
   const notes: string[] = [];
+  const trackingUrl = trackingUrlFor(order.orderNo);
+  if (trackingUrl) notes.push(`Lacak status pesanan: ${trackingUrl}`);
   if (business.paymentInfo) notes.push(`Pembayaran: ${business.paymentInfo}`);
   if (business.terms) notes.push(`Syarat: ${business.terms}`);
   if (order.notes) notes.push(`Catatan pesanan: ${order.notes}`);

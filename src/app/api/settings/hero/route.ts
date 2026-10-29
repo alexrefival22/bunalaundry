@@ -1,12 +1,12 @@
 import { randomUUID } from "crypto";
 import { mkdir, unlink, writeFile } from "fs/promises";
-import path from "path";
 import { ApiError, assertSameOrigin, getIp, handle, ok, requireApiUser } from "@/lib/api";
 import { writeAudit } from "@/lib/audit";
 import { getSettings, saveSettings } from "@/lib/settings";
+import { removeUploadFile, uploadDir, uploadFilePath } from "@/lib/upload-paths";
 
-const UPLOAD_DIR = path.join(process.cwd(), "public", "uploads");
 const HERO_URL_PREFIX = "/api/hero/";
+const HERO_NAME_PATTERN = /^hero-[A-Za-z0-9-]+\.(png|jpg|webp)$/;
 const MAX_BYTES = 3 * 1024 * 1024;
 
 const EXTENSION_BY_MIME: Record<string, string> = {
@@ -19,8 +19,8 @@ const EXTENSION_BY_MIME: Record<string, string> = {
 async function removePreviousHero(url: string): Promise<void> {
   if (!url?.startsWith(HERO_URL_PREFIX)) return;
   const name = url.slice(HERO_URL_PREFIX.length);
-  if (!name || name.includes("..") || name.includes("/") || name.includes("\\")) return;
-  await unlink(path.join(UPLOAD_DIR, name)).catch(() => undefined);
+  if (!HERO_NAME_PATTERN.test(name)) return;
+  await removeUploadFile(name);
 }
 
 async function auditHeroChange(user: Awaited<ReturnType<typeof requireApiUser>>, request: Request) {
@@ -58,13 +58,15 @@ export async function POST(request: Request) {
     const previous = await getSettings().catch(() => null);
     const name = `hero-${Date.now()}-${randomUUID().slice(0, 8)}.${ext}`;
 
-    await mkdir(UPLOAD_DIR, { recursive: true });
-    await writeFile(path.join(UPLOAD_DIR, name), Buffer.from(await file.arrayBuffer()));
+    const dir = uploadDir();
+    await mkdir(dir, { recursive: true });
+    const filePath = uploadFilePath(dir, name);
+    await writeFile(filePath, Buffer.from(await file.arrayBuffer()));
 
     try {
       await saveSettings({ "business.heroImage": `${HERO_URL_PREFIX}${name}` });
     } catch {
-      await unlink(path.join(UPLOAD_DIR, name)).catch(() => undefined);
+      await unlink(filePath).catch(() => undefined);
       throw new ApiError(500, "Gagal menyimpan gambar hero. Silakan coba lagi.");
     }
 

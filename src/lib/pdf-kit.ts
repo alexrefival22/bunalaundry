@@ -1,6 +1,5 @@
-import { readFile } from "fs/promises";
-import path from "path";
 import { rgb, type PDFDocument, type PDFFont, type PDFImage, type PDFPage, type RGB } from "pdf-lib";
+import { readUploadFile } from "./upload-paths";
 
 /**
  * Primitif bersama untuk generator PDF (invoice pesanan & invoice partner).
@@ -112,8 +111,6 @@ export function pdfFileName(value: string, fallback = "invoice"): string {
   return `${safe || fallback}.pdf`;
 }
 
-const LOGO_DIR = path.join(process.cwd(), "public", "uploads");
-
 /** Ekstrak nama file lokal dari `business.logoUrl` yang mengarah ke unggahan sendiri. */
 function localLogoName(url: string | null | undefined): string | null {
   if (!url) return null;
@@ -137,7 +134,8 @@ export async function embedLogo(
   const ext = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
   if (ext !== "png" && ext !== "jpg" && ext !== "jpeg") return null;
   try {
-    const bytes = await readFile(path.join(LOGO_DIR, name));
+    const bytes = await readUploadFile(name);
+    if (!bytes) return null;
     const image = ext === "png" ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
     return { image, width: image.width, height: image.height };
   } catch {

@@ -36,7 +36,15 @@ export type AppSettings = {
   whatsappWablasUrl: string;
   notifyOnStatusChange: boolean;
   templates: Record<NotificationEvent, string>;
+  qrisEnabled: boolean;
+  qrisImage: string;
+  qrisMerchantName: string;
+  qrisInstructions: string;
+  qrisWhatsappNumber: string;
 };
+
+export const DEFAULT_QRIS_INSTRUCTIONS =
+  "Scan QRIS menggunakan aplikasi pembayaran pilihan Anda. Masukkan nominal sesuai tagihan. Setelah berhasil, klik Saya Sudah Bayar dan kirim bukti pembayaran melalui WhatsApp.";
 
 export const DEFAULT_TEMPLATES: Record<NotificationEvent, string> = {
   ORDER_RECEIVED:
@@ -90,6 +98,11 @@ const DEFAULTS: Record<string, string> = {
   "whatsapp.wablasUrl": "",
   "whatsapp.notifyOnStatusChange": "true",
   "whatsapp.templates": JSON.stringify(DEFAULT_TEMPLATES),
+  "qris.enabled": "false",
+  "qris.imageUrl": "",
+  "qris.merchantName": "",
+  "qris.instructions": DEFAULT_QRIS_INSTRUCTIONS,
+  "qris.whatsappNumber": "",
 };
 
 export const SETTING_KEYS = Object.keys(DEFAULTS);
@@ -161,6 +174,11 @@ export async function getSettings(): Promise<AppSettings> {
     whatsappWablasUrl: get("whatsapp.wablasUrl") ?? "",
     notifyOnStatusChange: bool(get("whatsapp.notifyOnStatusChange"), true),
     templates: parseTemplates(map.get("whatsapp.templates")),
+    qrisEnabled: bool(get("qris.enabled")),
+    qrisImage: get("qris.imageUrl") ?? "",
+    qrisMerchantName: get("qris.merchantName") ?? "",
+    qrisInstructions: get("qris.instructions") || DEFAULT_QRIS_INSTRUCTIONS,
+    qrisWhatsappNumber: get("qris.whatsappNumber") ?? "",
   };
 }
 

@@ -5,9 +5,9 @@ node_modules
 out
 build
 dist
-.env
-.env.local
-.env*.local
+.env*
+!.env.example
+.next-*
 *.log
 npm-debug.log*
 # database lokal / dump (PostgreSQL, bukan file di repo)

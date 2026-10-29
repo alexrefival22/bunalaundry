@@ -1,6 +1,7 @@
 import type { InvoiceSnapshot } from "@/lib/invoices";
 import { PAYMENT_STATUS_LABELS, paymentMethodLabel, type PaymentStatus } from "@/lib/constants";
 import { formatDate, formatDateTime, formatIDR, formatQty } from "@/lib/format";
+import { publicTrackUrl } from "@/lib/signed-link";
 
 export type InvoiceLive = { paid: number; due: number; paymentStatus: string };
 
@@ -19,6 +20,12 @@ export function InvoiceDocument({ snapshot, live }: { snapshot: InvoiceSnapshot;
   const { business, customer, order, items, totals } = snapshot;
   const accent = business.accentColor || "#1d68d8";
   const grossSubtotal = totals.subtotal + totals.itemDiscount;
+  let trackingUrl = "";
+  try {
+    trackingUrl = publicTrackUrl(order.orderNo);
+  } catch {
+    trackingUrl = "";
+  }
   const statusLabel = PAYMENT_STATUS_LABELS[live.paymentStatus as PaymentStatus] ?? live.paymentStatus;
   const statusClass = TONE_CLASS[live.paymentStatus] ?? TONE_CLASS.UNPAID;
   const hasPayments = snapshot.payments.length > 0;
@@ -253,6 +260,14 @@ export function InvoiceDocument({ snapshot, live }: { snapshot: InvoiceSnapshot;
 
         <footer className="mt-8 border-t border-slate-200 pt-3 text-center text-[11px] text-slate-500">
           {business.footer ? <p>{business.footer}</p> : null}
+          {trackingUrl ? (
+            <p className="mt-1 break-all">
+              Lacak status pesanan:{" "}
+              <a href={trackingUrl} className="underline">
+                {trackingUrl}
+              </a>
+            </p>
+          ) : null}
           <p className="mt-0.5">
             {business.name} · {snapshot.invoiceNo}
           </p>

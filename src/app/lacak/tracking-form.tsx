@@ -11,7 +11,8 @@ import {
   type PaymentStatus,
   type Tone,
 } from "@/lib/constants";
-import { formatDate, formatQty } from "@/lib/format";
+import { formatDate, formatIDR, formatQty } from "@/lib/format";
+import { QrisPaymentCard, type QrisInfo } from "./qris-payment-card";
 
 type TrackItem = { name: string; quantity: number; unit: string };
 
@@ -26,9 +27,29 @@ type TrackResult = {
   items: TrackItem[];
 };
 
+type LookupError = "invalid_token" | "conflict" | null;
+
 const badgeFor = (tone: Tone) => `badge badge-${tone}`;
 
-function StatusCard({ result }: { result: TrackResult }) {
+function initialErrorMessage(error: LookupError): string | null {
+  if (error === "invalid_token") {
+    return "Tautan pelacakan tidak valid atau sudah kedaluwarsa. Silakan masukkan nomor pesanan.";
+  }
+  if (error === "conflict") {
+    return "Tautan pelacakan tidak konsisten. Silakan masukkan nomor pesanan.";
+  }
+  return null;
+}
+
+function StatusCard({
+  result,
+  qris,
+  paymentRestricted,
+}: {
+  result: TrackResult;
+  qris: QrisInfo | null;
+  paymentRestricted: boolean;
+}) {
   const status = result.status as OrderStatus;
   const paymentStatus = result.paymentStatus as PaymentStatus;
   const rows: { label: string; value: string }[] = [
@@ -82,34 +103,79 @@ function StatusCard({ result }: { result: TrackResult }) {
           {PAYMENT_STATUS_LABELS[paymentStatus] ?? paymentStatus}
         </span>
       </div>
+
+      {qris ? <QrisPaymentCard info={qris} /> : null}
+
+      {!qris && paymentRestricted ? (
+        <p className="mt-4 border-t pt-4 text-xs leading-relaxed text-muted">
+          Rincian pembayaran dan QRIS hanya tersedia melalui tautan aman yang dikirim admin melalui
+          WhatsApp atau nota pesanan.
+        </p>
+      ) : null}
     </div>
   );
 }
 
-export function TrackingForm({ initialOrderNo }: { initialOrderNo?: string }) {
+export function TrackingForm({
+  initialOrderNo,
+  initialToken,
+  lookupError = null,
+}: {
+  initialOrderNo?: string;
+  initialToken?: string | null;
+  lookupError?: LookupError;
+}) {
   const [orderNo, setOrderNo] = useState(initialOrderNo?.trim() ?? "");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialErrorMessage(lookupError));
   const [result, setResult] = useState<TrackResult | null>(null);
+  const [qris, setQris] = useState<QrisInfo | null>(null);
+  const [paymentRestricted, setPaymentRestricted] = useState(false);
+  const [activeToken, setActiveToken] = useState<string | null>(null);
+  const [tokenOrderNo, setTokenOrderNo] = useState<string | null>(null);
 
-  const lookup = useCallback(async (value: string) => {
+  const lookup = useCallback(async (value: string, token: string | null) => {
     const trimmed = value.trim();
-    if (!trimmed) {
+    if (!trimmed && !token) {
       setError("Masukkan nomor pesanan terlebih dahulu.");
       setResult(null);
+      setQris(null);
+      setPaymentRestricted(false);
       return;
     }
     setLoading(true);
     setError(null);
     setResult(null);
+    setQris(null);
+    setPaymentRestricted(false);
     try {
-      const response = await fetch(`/api/track?orderNo=${encodeURIComponent(trimmed)}`);
+      const response = await fetch(
+        token ? "/api/track" : `/api/track?orderNo=${encodeURIComponent(trimmed)}`,
+        token ? { headers: { "x-tracking-token": token } } : undefined,
+      );
       const payload = await response.json().catch(() => null);
       if (!response.ok) {
         setError(payload?.error?.message ?? "Terjadi kesalahan. Silakan coba lagi.");
         return;
       }
-      setResult(payload?.data ?? null);
+      const nextResult = (payload?.data as TrackResult | null) ?? null;
+      setResult(nextResult);
+      setPaymentRestricted(!token);
+
+      if (!token) return;
+      if (nextResult?.orderNo) setTokenOrderNo(nextResult.orderNo.toUpperCase());
+
+      try {
+        const qrisResponse = await fetch("/api/qris/info", {
+          headers: { "x-tracking-token": token },
+        });
+        if (qrisResponse.ok) {
+          const qrisPayload = await qrisResponse.json().catch(() => null);
+          setQris((qrisPayload?.data as QrisInfo | undefined) ?? null);
+        }
+      } catch {
+        /* payment info unavailable — tracking still works */
+      }
     } catch {
       setError("Tidak dapat terhubung. Silakan coba lagi.");
     } finally {
@@ -118,16 +184,30 @@ export function TrackingForm({ initialOrderNo }: { initialOrderNo?: string }) {
   }, []);
 
   useEffect(() => {
-    const initial = initialOrderNo?.trim();
+    const token = initialToken?.trim() ?? "";
+    const initial = initialOrderNo?.trim() ?? "";
+    if (token) {
+      setActiveToken(token);
+      if (initial) {
+        setOrderNo(initial);
+        setTokenOrderNo(initial.toUpperCase());
+      }
+      void lookup(initial, token);
+      return;
+    }
     if (initial) {
       setOrderNo(initial);
-      void lookup(initial);
+      void lookup(initial, null);
     }
-  }, [initialOrderNo, lookup]);
+  }, [initialOrderNo, initialToken, lookup]);
 
   function onSubmit(event: React.FormEvent) {
     event.preventDefault();
-    void lookup(orderNo);
+    const trimmed = orderNo.trim();
+    const useToken = Boolean(
+      activeToken && tokenOrderNo && trimmed.toUpperCase() === tokenOrderNo,
+    );
+    void lookup(trimmed, useToken ? activeToken : null);
   }
 
   return (
@@ -162,7 +242,7 @@ export function TrackingForm({ initialOrderNo }: { initialOrderNo?: string }) {
         </div>
       ) : null}
 
-      {result ? <StatusCard result={result} /> : null}
+      {result ? <StatusCard result={result} qris={qris} paymentRestricted={paymentRestricted} /> : null}
 
       {!result && !error ? (
         <div className="card-muted mt-6 flex flex-col items-center px-6 py-10 text-center">
