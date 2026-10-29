@@ -30,7 +30,7 @@ export type AppSettings = {
   whatsappEnabled: boolean;
   whatsappSimulate: boolean;
   whatsappSender: string;
-  whatsappProvider: "meta" | "fonnte" | "wablas";
+  whatsappProvider: "meta" | "fonnte" | "wablas" | "gateway";
   whatsappFonnteToken: string;
   whatsappWablasToken: string;
   whatsappWablasUrl: string;
@@ -154,7 +154,7 @@ export async function getSettings(): Promise<AppSettings> {
     whatsappSender: get("whatsapp.sender") ?? "",
     whatsappProvider: (() => {
       const raw = get("whatsapp.provider");
-      return raw === "fonnte" || raw === "wablas" ? raw : "meta";
+      return raw === "fonnte" || raw === "wablas" || raw === "gateway" ? raw : "meta";
     })(),
     whatsappFonnteToken: get("whatsapp.fonnteToken") ?? "",
     whatsappWablasToken: get("whatsapp.wablasToken") ?? "",

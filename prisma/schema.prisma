@@ -550,6 +550,7 @@ model ReconciliationAdjustment {
 // ---------------------------------------------------------------- messaging
 
 model NotificationLog {
+  gatewayOutbox GatewayOutbox?
   id                String    @id @default(cuid())
   orderId           String?
   partnerId         String?
@@ -626,4 +627,17 @@ model Setting {
 model Counter {
   key   String @id
   value Int
+}
+
+// Durable gateway work. UNKNOWN is also the crash-safe claim state; never retry it.
+model GatewayOutbox {
+  id String @id @default(cuid())
+  notificationId String @unique
+  notification NotificationLog @relation(fields: [notificationId], references: [id], onDelete: Restrict)
+  idempotencyKey String @unique
+  status String @default("PENDING")
+  gatewayMessageId String?
+  checkedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([status, createdAt])
 }

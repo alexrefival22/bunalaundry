@@ -285,6 +285,7 @@ export async function createOrder(
   const docPrefix = docPrefixes(settings);
   const canOverride = user.role === "OWNER" || user.role === "ADMIN";
 
+  let notification: SendResult | null = null;
   const orderId = await prisma.$transaction(
     async (tx) => {
       let partnerId: string | null = null;
@@ -424,6 +425,9 @@ export async function createOrder(
         await recalcOrderPayment(tx, order.id);
       }
 
+      if (input.sendNotification && settings.whatsappProvider === "gateway") {
+        notification = await sendOrderNotification({ orderId: order.id, event: "ORDER_RECEIVED", userId: user.id, settings, tx });
+      }
       return order.id;
     },
     { timeout: 20_000 },
@@ -441,8 +445,7 @@ export async function createOrder(
     ip: meta.ip,
   });
 
-  let notification: SendResult | null = null;
-  if (input.sendNotification) {
+  if (input.sendNotification && settings.whatsappProvider !== "gateway") {
     try {
       notification = await sendOrderNotification({
         orderId: order.id,
@@ -610,6 +613,8 @@ export async function changeOrderStatus(
     throw new ApiError(403, `Perubahan status dari ${label(from)} ke ${label(to)} tidak diizinkan untuk peran Anda.`);
   }
 
+  let notification: SendResult | null = null;
+  const event = EVENT_BY_STATUS[to];
   await prisma.$transaction(async (tx) => {
     await tx.order.update({
       where: { id: orderId },
@@ -622,6 +627,9 @@ export async function changeOrderStatus(
     await tx.orderStatusHistory.create({
       data: { orderId, fromStatus: from, toStatus: to, note: input.note ?? null, changedById: user.id },
     });
+    if (event && input.notify !== false && settings.notifyOnStatusChange && settings.whatsappProvider === "gateway") {
+      notification = await sendOrderNotification({ orderId, event, userId: user.id, settings, tx });
+    }
   });
 
   await writeAudit({
@@ -634,9 +642,7 @@ export async function changeOrderStatus(
     ip: meta.ip,
   });
 
-  let notification: SendResult | null = null;
-  const event = EVENT_BY_STATUS[to];
-  if (event && input.notify !== false && settings.notifyOnStatusChange) {
+  if (event && input.notify !== false && settings.notifyOnStatusChange && settings.whatsappProvider !== "gateway") {
     try {
       notification = await sendOrderNotification({ orderId, event, userId: user.id, settings });
     } catch (error) {

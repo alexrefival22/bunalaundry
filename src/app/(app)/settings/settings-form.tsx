@@ -48,7 +48,7 @@ export type SettingsFormValues = {
   whatsappEnabled: boolean;
   whatsappSimulate: boolean;
   whatsappSender: string;
-  whatsappProvider: "meta" | "fonnte" | "wablas";
+  whatsappProvider: "meta" | "fonnte" | "wablas" | "gateway";
   whatsappFonnteToken: string;
   whatsappWablasToken: string;
   whatsappWablasUrl: string;
@@ -778,13 +778,13 @@ export function SettingsForm({
           </p>
           <p className="mt-1 text-[11px] opacity-80">
             Provider aktif:{" "}
-            {whatsapp.provider === "fonnte"
+            {whatsapp.provider === "gateway" ? "BUNA WhatsApp Gateway" : whatsapp.provider === "fonnte"
               ? "Fonnte"
               : whatsapp.provider === "wablas"
                 ? "Wablas"
                 : "WhatsApp Cloud API (Meta)"}
             .
-            {whatsapp.provider === "fonnte" || whatsapp.provider === "wablas"
+            {whatsapp.provider === "gateway" ? " Token dan aktivasi worker dikonfigurasi di server." : whatsapp.provider === "fonnte" || whatsapp.provider === "wablas"
               ? " Isi token di bawah untuk pengiriman nyata."
               : " Isi WHATSAPP_PHONE_NUMBER_ID dan WHATSAPP_ACCESS_TOKEN di environment untuk pengiriman nyata."}
           </p>
@@ -832,15 +832,17 @@ export function SettingsForm({
           <Select
             id="whatsapp-provider"
             value={values.whatsappProvider}
-            onChange={(event) => set("whatsappProvider", event.target.value as "meta" | "fonnte" | "wablas")}
+            onChange={(event) => set("whatsappProvider", event.target.value as "meta" | "fonnte" | "wablas" | "gateway")}
             disabled={readOnly}
           >
             <option value="meta">WhatsApp Cloud API (Meta)</option>
             <option value="fonnte">Fonnte</option>
             <option value="wablas">Wablas</option>
+            <option value="gateway">BUNA WhatsApp Gateway</option>
           </Select>
         </Field>
 
+        {values.whatsappProvider === "gateway" && (<p className="text-sm text-muted">Gateway BUNA: https://wa-api.bunalaundry.com. Token rahasia dikonfigurasi di server. Pesan disimpan dalam antrean; status belum pasti perlu diperiksa sebelum pengiriman ulang.</p>)}
         {values.whatsappProvider === "fonnte" ? (
           <Field
             label="Token Fonnte"

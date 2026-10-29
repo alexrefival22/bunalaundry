@@ -41,6 +41,10 @@ export function InvoiceToolbar({
     const status = result.data?.notification?.status;
     if (status === "SENT") {
       success("Invoice terkirim", "Tautan invoice dikirim melalui WhatsApp.");
+    } else if (status === "PENDING" || status === "QUEUED") {
+      success("Pesan masuk antrean", "Pantau status di riwayat WhatsApp.");
+    } else if (status === "UNKNOWN" || status === "UNCERTAIN") {
+      toastError("Hasil belum pasti", "Jangan kirim ulang. Periksa status gateway terlebih dahulu.");
     } else if (status === "SIMULATED") {
       success("Mode simulasi", "Pesan tercatat di riwayat notifikasi tanpa dikirim.");
     } else {

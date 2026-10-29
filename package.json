@@ -20,6 +20,7 @@
     "db:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/pg.ps1 stop",
     "db:status": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/pg.ps1 status",
     "db:backup": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backup.ps1",
+    "whatsapp:worker": "tsx scripts/whatsapp-worker.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "postinstall": "prisma skills sync || exit 0",

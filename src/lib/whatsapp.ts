@@ -1,3 +1,6 @@
+import type { Prisma } from "@prisma/client";
+import { gatewayToken } from "./whatsapp-gateway";
+import { enqueueGateway } from "./whatsapp-outbox";
 import { prisma } from "./db";
 import { getSettings, type AppSettings } from "./settings";
 import { formatDate, formatDateTime, formatIDR } from "./format";
@@ -12,7 +15,7 @@ import { publicInvoiceUrl, publicTrackUrl } from "./signed-link";
  * what would have been sent, without a provider and without sending data out.
  */
 
-export type WhatsappProvider = "meta" | "fonnte" | "wablas";
+export type WhatsappProvider = "meta" | "fonnte" | "wablas" | "gateway";
 
 export type WhatsappConfig = {
   configured: boolean;
@@ -29,11 +32,13 @@ export type WhatsappConfig = {
  */
 export function whatsappConfig(settings: AppSettings): WhatsappConfig {
   const provider: WhatsappProvider =
-    settings.whatsappProvider === "fonnte" || settings.whatsappProvider === "wablas"
+    settings.whatsappProvider === "fonnte" || settings.whatsappProvider === "wablas" || settings.whatsappProvider === "gateway"
       ? settings.whatsappProvider
       : "meta";
   const missing: string[] = [];
-  if (provider === "fonnte") {
+  if (provider === "gateway") {
+    if (!gatewayToken()) missing.push("BUNA_SEND_TOKEN");
+  } else if (provider === "fonnte") {
     if (!fonnteToken(settings)) missing.push("Token Fonnte");
   } else if (provider === "wablas") {
     if (!wablasToken(settings)) missing.push("Token Wablas");
@@ -70,6 +75,7 @@ export function wablasApiUrl(settings: AppSettings): string {
 }
 
 export const WHATSAPP_PROVIDER_LABELS: Record<WhatsappProvider, string> = {
+  gateway: "BUNA WhatsApp Gateway",
   meta: "WhatsApp Cloud API (Meta)",
   fonnte: "Fonnte",
   wablas: "Wablas",
@@ -99,7 +105,7 @@ export function renderTemplate(template: string, vars: Record<string, string>): 
   return template.replace(/\{(\w+)\}/g, (match, key: string) => vars[key] ?? match);
 }
 
-export type SendStatus = "PENDING" | "SENT" | "FAILED" | "SIMULATED" | "SKIPPED";
+export type SendStatus = "QUEUED" | "UNKNOWN" | "UNCERTAIN" | "PENDING" | "SENT" | "FAILED" | "SIMULATED" | "SKIPPED";
 
 export type SendResult = {
   id: string | null;
@@ -108,6 +114,7 @@ export type SendResult = {
 };
 
 export type SendParams = {
+  tx?: Prisma.TransactionClient;
   to: string | null | undefined;
   message: string;
   event: string;
@@ -129,6 +136,10 @@ export async function sendWhatsapp(params: SendParams): Promise<SendResult> {
   const recipient = normalizePhone(params.to);
   const dedupeKey = params.dedupeKey ?? `${params.event}:${params.orderId ?? recipient}`;
 
+  if (settings.whatsappProvider === "gateway") {
+    return enqueueGateway({ ...params, settings }, recipient, dedupeKey);
+  }
+
   if (!isValidPhone(recipient)) {
     const log = await prisma.notificationLog.create({
       data: {
@@ -147,9 +158,9 @@ export async function sendWhatsapp(params: SendParams): Promise<SendResult> {
     return { id: log.id, status: "FAILED", error: "Nomor WhatsApp tidak valid atau belum diisi." };
   }
 
-  if (!params.force) {
+  {
     const existing = await prisma.notificationLog.findUnique({ where: { dedupeKey } });
-    if (existing) {
+    if (existing && (!params.force || ["PENDING", "QUEUED", "UNKNOWN", "UNCERTAIN"].includes(existing.status))) {
       return { id: existing.id, status: existing.status as SendStatus, error: existing.error ?? undefined };
     }
   }
@@ -307,6 +318,7 @@ async function sendViaWablas(to: string, message: string, settings: AppSettings)
 // ------------------------------------------------------ order notifications
 
 export type OrderNotificationInput = {
+  tx?: Prisma.TransactionClient;
   orderId: string;
   event: NotificationEvent;
   userId?: string | null;
@@ -326,7 +338,7 @@ export async function sendOrderNotification(input: OrderNotificationInput): Prom
     return { id: null, status: "SKIPPED", error: "Notifikasi perubahan status dinonaktifkan." };
   }
 
-  const order = await prisma.order.findUnique({
+  const order = await (input.tx ?? prisma).order.findUnique({
     where: { id: input.orderId },
     include: { customer: true, partner: true, invoice: true },
   });
@@ -350,6 +362,7 @@ export async function sendOrderNotification(input: OrderNotificationInput): Prom
   const message = renderTemplate(settings.templates[input.event], vars).trim();
 
   return sendWhatsapp({
+    tx: input.tx,
     to: phone,
     message,
     event: input.event,
@@ -363,6 +376,7 @@ export async function sendOrderNotification(input: OrderNotificationInput): Prom
 }
 
 export type PartnerInvoiceNotificationInput = {
+  tx?: Prisma.TransactionClient;
   invoiceId: string;
   userId?: string | null;
   force?: boolean;
@@ -383,7 +397,7 @@ export async function sendPartnerInvoiceNotification(
     return { id: null, status: "SKIPPED", error: "Notifikasi WhatsApp dinonaktifkan di Pengaturan." };
   }
 
-  const invoice = await prisma.partnerInvoice.findUnique({
+  const invoice = await (input.tx ?? prisma).partnerInvoice.findUnique({
     where: { id: input.invoiceId },
     include: {
       partner: { select: { id: true, name: true, phone: true } },
@@ -404,6 +418,7 @@ export async function sendPartnerInvoiceNotification(
   };
 
   return sendWhatsapp({
+    tx: input.tx,
     to: invoice.partner.phone,
     message: renderTemplate(settings.templates.PARTNER_INVOICE, vars).trim(),
     event: "PARTNER_INVOICE",

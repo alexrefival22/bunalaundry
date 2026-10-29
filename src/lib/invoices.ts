@@ -224,6 +224,7 @@ export async function issueInvoice(
   const settings = await getSettings();
   const prefixes = docPrefixes(settings);
 
+  let notification: SendResult | null = null;
   const invoice = await prisma.$transaction(
     async (tx) => {
       const order = await tx.order.findUnique({ where: { id: orderId }, include: invoiceOrderInclude });
@@ -249,7 +250,7 @@ export async function issueInvoice(
       const issuedAt = new Date();
       const snapshot = buildInvoiceSnapshot({ invoiceNo, issuedAt, order, settings });
 
-      return tx.invoice.create({
+      const created = await tx.invoice.create({
         data: {
           invoiceNo,
           orderId,
@@ -272,6 +273,10 @@ export async function issueInvoice(
           createdById: user.id,
         },
       });
+      if (options.sendNotification && settings.whatsappProvider === "gateway") {
+        notification = await sendOrderNotification({ orderId, event: "INVOICE", userId: user.id, settings, tx });
+      }
+      return created;
     },
     { timeout: 20_000 },
   );
@@ -285,8 +290,7 @@ export async function issueInvoice(
     ip: meta.ip,
   });
 
-  let notification: SendResult | null = null;
-  if (options.sendNotification) {
+  if (options.sendNotification && settings.whatsappProvider !== "gateway") {
     notification = await sendOrderNotification({
       orderId,
       event: "INVOICE",

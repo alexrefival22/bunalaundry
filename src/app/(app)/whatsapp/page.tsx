@@ -25,14 +25,14 @@ const STATUS_TONES: Record<string, "success" | "info" | "danger" | "warning" | "
   SENT: "success",
   SIMULATED: "info",
   FAILED: "danger",
-  PENDING: "warning",
+  PENDING: "warning", QUEUED: "info", UNKNOWN: "warning", UNCERTAIN: "warning",
 };
 
 const STATUS_LABELS: Record<string, string> = {
   SENT: "Terkirim",
   SIMULATED: "Simulasi",
   FAILED: "Gagal",
-  PENDING: "Menunggu",
+  PENDING: "Menunggu", QUEUED: "Antrean gateway", UNKNOWN: "Belum pasti", UNCERTAIN: "Perlu verifikasi",
 };
 
 export default async function WhatsappPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
@@ -41,7 +41,7 @@ export default async function WhatsappPage({ searchParams }: { searchParams: Pro
 
   const q = typeof params.q === "string" ? params.q : "";
   const status =
-    params.status && ["SENT", "SIMULATED", "FAILED", "PENDING"].includes(params.status) ? params.status : "";
+    params.status && ["SENT", "SIMULATED", "FAILED", "PENDING", "QUEUED", "UNKNOWN", "UNCERTAIN"].includes(params.status) ? params.status : "";
   const event = params.event && params.event in NOTIFICATION_EVENT_LABELS ? params.event : "";
   const page = Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1);
 
@@ -146,7 +146,7 @@ export default async function WhatsappPage({ searchParams }: { searchParams: Pro
               </div>
             </dl>
             <p className="text-xs text-muted">
-              {config.provider === "fonnte" || config.provider === "wablas"
+              {config.provider === "gateway" ? "Konfigurasikan BUNA_SEND_TOKEN dan worker di server." : config.provider === "fonnte" || config.provider === "wablas"
                 ? `Isi token ${WHATSAPP_PROVIDER_LABELS[config.provider]} di Pengaturan dan matikan mode simulasi untuk pengiriman nyata.`
                 : "Isi WHATSAPP_PHONE_NUMBER_ID dan WHATSAPP_ACCESS_TOKEN di environment, lalu matikan mode simulasi untuk pengiriman nyata."}
             </p>

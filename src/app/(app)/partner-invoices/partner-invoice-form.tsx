@@ -140,7 +140,9 @@ export function PartnerInvoiceForm({
 
     success("Invoice partner diterbitkan", result.data?.invoiceNo ?? "");
     const notification = result.data?.notification;
-    if (notification && notification.status !== "SENT" && notification.status !== "SIMULATED") {
+    if (notification && ["PENDING", "QUEUED"].includes(notification.status)) {
+      success("WhatsApp masuk antrean", "Pantau status di riwayat WhatsApp.");
+    } else if (notification && notification.status !== "SENT" && notification.status !== "SIMULATED") {
       toastError(
         "Notifikasi WhatsApp tidak terkirim",
         notification.error ?? "Periksa nomor partner dan konfigurasi WhatsApp.",

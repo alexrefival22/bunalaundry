@@ -39,6 +39,10 @@ export function WhatsappTestForm({ canSend }: { canSend: boolean }) {
     const status = result.data?.result.status;
     if (status === "SENT") {
       success("Pesan uji terkirim", "Periksa WhatsApp pada nomor tujuan.");
+    } else if (status === "PENDING" || status === "QUEUED") {
+      success("Pesan masuk antrean", "Pantau status di riwayat WhatsApp.");
+    } else if (status === "UNKNOWN" || status === "UNCERTAIN") {
+      toastError("Hasil belum pasti", "Jangan kirim ulang. Periksa status gateway terlebih dahulu.");
     } else if (status === "SIMULATED") {
       success("Tercatat sebagai simulasi", "Aktifkan pengiriman nyata di Pengaturan untuk benar-benar mengirim.");
     } else if (status === "SKIPPED") {

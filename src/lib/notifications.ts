@@ -48,7 +48,7 @@ export type NotificationSummary = {
   today: number;
 };
 
-const STATUSES = ["PENDING", "SENT", "FAILED", "SIMULATED"];
+const STATUSES = ["QUEUED", "UNKNOWN", "UNCERTAIN", "PENDING", "SENT", "FAILED", "SIMULATED"];
 
 export function notificationWhere(
   filters: Pick<NotificationFilters, "q" | "status" | "event">,
@@ -122,7 +122,7 @@ export async function notificationSummary(): Promise<NotificationSummary> {
     sent: counts.get("SENT") ?? 0,
     simulated: counts.get("SIMULATED") ?? 0,
     failed: counts.get("FAILED") ?? 0,
-    pending: counts.get("PENDING") ?? 0,
+    pending: ["PENDING", "QUEUED", "UNKNOWN", "UNCERTAIN"].reduce((sum, status) => sum + (counts.get(status) ?? 0), 0),
     today,
   };
 }

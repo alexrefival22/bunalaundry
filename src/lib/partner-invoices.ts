@@ -538,6 +538,7 @@ export async function createPartnerInvoice(
   const prefixes = docPrefixes(settings);
   const selectedIds = [...new Set(input.orderIds ?? [])];
 
+  let notification: SendResult | null = null;
   const { invoice, billedCount } = await prisma.$transaction(
     async (tx) => {
       const orders = await tx.order.findMany({
@@ -699,6 +700,9 @@ export async function createPartnerInvoice(
         },
       });
 
+      if (settings.whatsappProvider === "gateway") {
+        notification = await sendPartnerInvoiceNotification({ invoiceId: created.id, userId: actor.id, settings, tx });
+      }
       return { invoice: created, billedCount: orders.length };
     },
     { timeout: 20_000 },
@@ -722,9 +726,8 @@ export async function createPartnerInvoice(
   });
 
   // Kegagalan notifikasi tidak boleh membatalkan invoice yang sudah terbit.
-  let notification: SendResult | null = null;
   try {
-    notification = await sendPartnerInvoiceNotification({
+    if (settings.whatsappProvider !== "gateway") notification = await sendPartnerInvoiceNotification({
       invoiceId: invoice.id,
       userId: actor.id,
       settings,

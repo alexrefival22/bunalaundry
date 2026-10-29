@@ -86,7 +86,7 @@ export function WhatsappFilters({
         <option value="SENT">Terkirim</option>
         <option value="SIMULATED">Simulasi</option>
         <option value="FAILED">Gagal</option>
-        <option value="PENDING">Menunggu</option>
+        <option value="PENDING">Menunggu</option><option value="QUEUED">Antrean gateway</option><option value="UNKNOWN">Belum pasti</option><option value="UNCERTAIN">Perlu verifikasi</option>
       </Select>
       <Select
         value={event}
