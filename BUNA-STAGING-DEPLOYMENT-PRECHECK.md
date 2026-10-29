@@ -2,7 +2,10 @@
 
 **Tanggal:** 2026-10-30
 **Branch:** `feature/qris-payment`
-**Status:** audit selesai · **belum ada migration/deploy staging** · **production tidak disentuh**
+**Status:** audit selesai · **branch fitur sudah di-commit & di-push** · **belum ada migration/deploy staging** · **production tidak disentuh**
+
+**Commit fitur:** `b64af74c9eb7d8b16c40a3d80aeeb2a28bc2e7c9`
+**Remote:** `origin/feature/qris-payment`
 
 ---
 
@@ -448,14 +451,14 @@ Gunakan `BUNA-QRIS-STAGING-TEST-PLAN.md` secara lengkap. Urutan minimum:
 | ID | Blocker | Dampak | Tindakan |
 |---|---|---|---|
 | B1 | Staging masih menyajikan `It works!` untuk semua path | Aplikasi Buna belum ter-mount | Perbaiki Application Root/startup dan deploy build |
-| B2 | `server.js` root wrapper baru ada di working tree, belum di-commit | Deploy via git tidak akan membawanya | Commit ke `feature/qris-payment` (dengan persetujuan) atau upload manual |
-| B3 | File QRIS/route baru masih **untracked** di git | Build dari branch tanpa commit akan kehilangan fitur | Commit seluruh file fitur sebelum deploy |
+| B2 | ~~`server.js` root wrapper belum di-commit~~ | **RESOLVED** | Sudah masuk commit `b64af74` |
+| B3 | ~~File QRIS/route baru masih untracked~~ | **RESOLVED** | Sudah masuk commit `b64af74` |
 | B4 | Env cPanel belum diverifikasi dari sisi server | Bisa salah DB/Upload/Secret | Jalankan `scripts/staging-preflight.mjs` di server |
 | B5 | `DATABASE_URL` belum diverifikasi ke `bunalaun_staging` | Risiko salah target | Cek `current_database()` sebelum migration |
 | B6 | Migration belum disetujui/dijalankan | Skema DB staging belum ada | Minta approval, lalu `prisma migrate deploy` |
 | B7 | Belum ada data uji T1–T5/QRIS uji | E2E belum bisa | Seed/buat data uji |
 | B8 | Tidak ada akses cPanel dari sesi ini | Tidak bisa restart/verify langsung | Operator staging menjalankan langkah |
-| B9 | `.next/standalone/.env` berisi secret lokal ikut build | Secret lokal bisa terbawa ke staging | `rm -f` file env di standalone sebelum upload/start; preflight FAIL jika ada |
+| B9 | `.next/standalone/.env` berisi secret lokal ikut build | **MITIGATED** | `postbuild` menghapus `.env*`; preflight FAIL jika masih ada |
 
 ---
 
@@ -466,15 +469,18 @@ Gunakan `BUNA-QRIS-STAGING-TEST-PLAN.md` secara lengkap. Urutan minimum:
 Karena:
 
 1. Staging belum menjalankan aplikasi Buna (`It works!`).
-2. Working tree memuat file fitur/`server.js` yang belum di-commit.
-3. Env dan target database staging belum diverifikasi dari server.
-4. Migration belum disetujui.
+2. Env dan target database staging belum diverifikasi dari server.
+3. Migration belum disetujui.
+4. Belum ada data uji/QRIS uji.
+
+Catatan: file fitur, `server.js`, dan script preflight sudah di-commit dan di-push ke
+`origin/feature/qris-payment` (`b64af74`), jadi server staging dapat mengambil branch tersebut.
 
 ### **GO kondisional setelah blocker diselesaikan**
 
 Urutan yang disarankan:
 
-1. Commit seluruh file fitur + `server.js` + preflight ke `feature/qris-payment`.
+1. Di server staging: `git fetch origin && git checkout feature/qris-payment && git pull --ff-only`.
 2. Deploy build staging, perbaiki Application Root/startup, restart.
 3. Jalankan preflight di server; pastikan DB `bunalaun_staging`, `UPLOAD_DIR` staging,
    tidak ada kredensial WhatsApp.
