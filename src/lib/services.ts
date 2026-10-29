@@ -190,11 +190,10 @@ export type PublicServiceHighlight = {
  * Hanya layanan aktif dan hanya kolom katalog — tidak pernah menyentuh pesanan,
  * pelanggan, pembayaran, partner, atau invoice. Tidak menulis apa pun.
  */
-export async function publicServiceHighlights(limit = 6): Promise<PublicServiceHighlight[]> {
+export async function publicServiceHighlights(): Promise<PublicServiceHighlight[]> {
   return prisma.service.findMany({
     where: { active: true },
     orderBy: [{ category: "asc" }, { price: "asc" }],
-    take: Math.min(Math.max(Math.trunc(Number.isFinite(limit) ? limit : 6), 1), 24),
     select: {
       id: true,
       name: true,

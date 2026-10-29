@@ -2,6 +2,7 @@ import { ArrowRight, Clock3, MessageCircle, Sparkles } from "lucide-react";
 import { unitLabel } from "@/lib/constants";
 import { formatIDR, formatNumber } from "@/lib/format";
 import type { PublicServiceHighlight } from "@/lib/services";
+import { ServiceCarousel } from "./service-carousel";
 
 type ServicesProps = {
   services: PublicServiceHighlight[];
@@ -56,7 +57,7 @@ export function Services({ services, whatsappHref }: ServicesProps) {
             ) : null}
           </div>
         ) : (
-          <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ServiceCarousel>
             {services.map((service) => (
               <li key={service.id} className="card flex min-w-0 flex-col p-5">
                 <span className="badge badge-info self-start">{service.category}</span>
@@ -77,7 +78,7 @@ export function Services({ services, whatsappHref }: ServicesProps) {
                 </p>
               </li>
             ))}
-          </ul>
+          </ServiceCarousel>
         )}
 
         {services.length > 0 ? (

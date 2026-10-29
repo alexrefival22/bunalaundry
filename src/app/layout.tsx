@@ -1,8 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { themeInitScript } from "@/lib/theme";
+import { faviconLogo, faviconVersion } from "@/lib/favicon-data";
 
-export const metadata: Metadata = {
+const baseMetadata: Metadata = {
   title: {
     default: "Buna Laundry - Sistem Manajemen Laundry",
     template: "%s · Buna Laundry",
@@ -11,6 +12,11 @@ export const metadata: Metadata = {
     "Sistem manajemen laundry: pesanan, pelanggan, partner/korporat, penagihan, laporan, target dan notifikasi WhatsApp.",
   applicationName: "Buna Laundry",
 };
+
+export async function generateMetadata(): Promise<Metadata> {
+  const logo = await faviconLogo().catch(() => "");
+  return { ...baseMetadata, icons: { icon: [{ url: `/api/favicon?v=${faviconVersion(logo)}`, type: "image/png", sizes: "64x64" }] } };
+}
 
 export const viewport: Viewport = {
   themeColor: [

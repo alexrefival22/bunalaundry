@@ -2,6 +2,7 @@ import { Info } from "lucide-react";
 import { unitLabel } from "@/lib/constants";
 import { formatIDR, formatNumber } from "@/lib/format";
 import type { PublicServiceHighlight } from "@/lib/services";
+import { PriceCalculator } from "./price-calculator";
 
 function shortUnit(unit: string): string {
   return unitLabel(unit).replace(/\s*\(.*\)$/, "");
@@ -35,6 +36,7 @@ export function PriceList({ services }: { services: PublicServiceHighlight[] }) 
           </p>
         </div>
 
+        <PriceCalculator services={services} />
         <div className="mt-8 grid gap-6 md:grid-cols-2">
           {groups.map((group) => (
             <div key={group.category} className="surface">

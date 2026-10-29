@@ -4,6 +4,8 @@ import { ArrowLeft } from "lucide-react";
 import { getSettings } from "@/lib/settings";
 import { BrandMark } from "../landing/brand-mark";
 import { TrackingForm } from "./tracking-form";
+import { publicActivity } from "@/lib/public-activity-data";
+import { ActivityTicker } from "./activity-ticker";
 
 export const metadata: Metadata = {
   title: "Lacak Pesanan",
@@ -16,9 +18,12 @@ export const dynamic = "force-dynamic";
 export default async function TrackPage({
   searchParams,
 }: {
-  searchParams: Promise<{ orderNo?: string }>;
+  searchParams: Promise<{ orderNo?: string; orderno?: string }>;
 }) {
-  const { orderNo } = await searchParams;
+  const params = await searchParams;
+  // Toleransi huruf kecil (`orderno`) agar link tetap mengisi otomatis.
+  const orderNo = (params.orderNo ?? params.orderno ?? "").trim();
+  const activities = await publicActivity().catch(() => []);
   let businessName = "Buna Laundry";
   let logoUrl = "";
   try {
@@ -65,6 +70,7 @@ export default async function TrackPage({
         <div className="mt-8">
           <TrackingForm initialOrderNo={orderNo} />
         </div>
+        <ActivityTicker activities={activities} />
       </main>
 
       <footer className="border-t py-6">

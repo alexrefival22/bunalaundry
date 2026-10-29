@@ -94,7 +94,7 @@ async function loadLandingData() {
 
   let services: PublicServiceHighlight[] = [];
   try {
-    services = await publicServiceHighlights(24);
+    services = await publicServiceHighlights();
   } catch {
     services = [];
   }
