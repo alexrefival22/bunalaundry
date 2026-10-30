@@ -12,6 +12,7 @@ import {
   type Tone,
 } from "@/lib/constants";
 import { formatDate, formatQty } from "@/lib/format";
+import { QrisPaymentCard, type QrisInfo } from "./qris-payment-card";
 
 type TrackItem = { name: string; quantity: number; unit: string };
 
@@ -89,9 +90,11 @@ function StatusCard({ result }: { result: TrackResult }) {
 export function TrackingForm({
   initialOrderNo,
   tokenInvalid = false,
+  token,
 }: {
   initialOrderNo?: string;
   tokenInvalid?: boolean;
+  token?: string;
 }) {
   const [orderNo, setOrderNo] = useState(initialOrderNo?.trim() ?? "");
   const [loading, setLoading] = useState(false);
@@ -99,6 +102,7 @@ export function TrackingForm({
     tokenInvalid ? "Tautan pelacakan tidak valid atau sudah tidak berlaku. Silakan masukkan nomor pesanan secara manual." : null,
   );
   const [result, setResult] = useState<TrackResult | null>(null);
+  const [qrisInfo, setQrisInfo] = useState<QrisInfo | null>(null);
 
   const lookup = useCallback(async (value: string) => {
     const trimmed = value.trim();
@@ -118,12 +122,29 @@ export function TrackingForm({
         return;
       }
       setResult(payload?.data ?? null);
+      // QRIS payment info is token-gated: only fetched when the user arrived
+      // via a signed tracking link (?t=...). Plain orderNo lookups never get
+      // financial data (anti-enumeration rule of /api/qris/info).
+      setQrisInfo(null);
+      if (token && response.ok) {
+        try {
+          const qrisResponse = await fetch("/api/qris/info?orderNo=" + encodeURIComponent(trimmed), {
+            headers: { "x-tracking-token": token },
+          });
+          if (qrisResponse.ok) {
+            const qrisPayload = await qrisResponse.json().catch(() => null);
+            setQrisInfo(qrisPayload?.data ?? null);
+          }
+        } catch {
+          // QRIS panel is supplementary; never block the status result on it.
+        }
+      }
     } catch {
       setError("Tidak dapat terhubung. Silakan coba lagi.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [token]);
 
   useEffect(() => {
     const initial = initialOrderNo?.trim();
@@ -171,6 +192,7 @@ export function TrackingForm({
       ) : null}
 
       {result ? <StatusCard result={result} /> : null}
+      {result && qrisInfo ? <QrisPaymentCard info={qrisInfo} /> : null}
 
       {!result && !error ? (
         <div className="card-muted mt-6 flex flex-col items-center px-6 py-10 text-center">

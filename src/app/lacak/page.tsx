@@ -74,7 +74,7 @@ export default async function TrackPage({
         </div>
 
         <div className="mt-8">
-          <TrackingForm initialOrderNo={autoOrderNo} tokenInvalid={lookup.ok ? false : lookup.error === "invalid_token"} />
+          <TrackingForm initialOrderNo={autoOrderNo} tokenInvalid={lookup.ok ? false : lookup.error === "invalid_token"} token={params.t} />
         </div>
         <ActivityTicker activities={activities} />
       </main>
