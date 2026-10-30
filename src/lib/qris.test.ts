@@ -51,7 +51,7 @@ describe("evaluateQrisEligibility", () => {
 
 describe("normalizeWhatsappNumber", () => {
   it("menerima format lokal dan internasional", () => {
-    expect(normalizeWhatsappNumber("0812-3456-7890")).toBe("081234567890");
+    expect(normalizeWhatsappNumber("0812-3456-7890")).toBe("6281234567890");
     expect(normalizeWhatsappNumber("+62 812 3456 7890")).toBe("6281234567890");
   });
 
@@ -66,7 +66,7 @@ describe("buildQrisWhatsappHref", () => {
   it("membentuk URL click-to-chat resmi dengan pesan ter-encode", () => {
     const href = buildQrisWhatsappHref("081234567890", "Halo & total Rp 50.000");
     expect(href).not.toBeNull();
-    expect(href!.startsWith("https://wa.me/081234567890?text=")).toBe(true);
+    expect(href!.startsWith("https://wa.me/6281234567890?text=")).toBe(true);
     expect(href).toContain(encodeURIComponent("Halo & total Rp 50.000"));
   });
 
@@ -100,5 +100,19 @@ describe("buildQrisWhatsappMessage", () => {
       outstanding: 1000,
     });
     expect(message).not.toMatch(/otomatis lunas|sudah lunas/i);
+  });
+});
+
+describe("normalizeWhatsappNumber", () => {
+  it("converts local Indonesian formats to wa.me E.164", () => {
+    expect(normalizeWhatsappNumber("089653571400")).toBe("6289653571400");
+    expect(normalizeWhatsappNumber("0812-3456-789")).toBe("628123456789");
+    expect(normalizeWhatsappNumber("89653571400")).toBe("6289653571400");
+    expect(normalizeWhatsappNumber("6289653571400")).toBe("6289653571400");
+    expect(normalizeWhatsappNumber("+62 812 3456 789")).toBe("628123456789");
+  });
+  it("still rejects too-short or too-long input", () => {
+    expect(normalizeWhatsappNumber("081")).toBeNull();
+    expect(normalizeWhatsappNumber("")).toBeNull();
   });
 });

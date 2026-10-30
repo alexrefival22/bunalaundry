@@ -6,7 +6,7 @@ import { ACTIVITY_STATUSES, anonymizeActivity } from "./public-activity";
 // ONLY anonymous groups; at most one bounded refresh per 15 minutes/cache key.
 export const publicActivity = unstable_cache(async () => {
   const orders = await prisma.order.findMany({
-    where: { type: "RETAIL", status: { in: ACTIVITY_STATUSES }, receivedAt: { gte: new Date(Date.now() - 7 * 86400_000) } },
+    where: { status: { in: ACTIVITY_STATUSES }, receivedAt: { gte: new Date(Date.now() - 7 * 86400_000) } },
     orderBy: { receivedAt: "desc" },
     take: 100,
     select: {

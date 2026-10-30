@@ -9,7 +9,8 @@ it("bounds server queries and never selects customer names or order identifiers"
   expect(await publicActivity()).toEqual([]);
   const query = findMany.mock.calls[0][0];
   expect(query.take).toBe(100);
-  expect(query.where.type).toBe("RETAIL");
+  // Query includes anonymous (partner/walk-in) orders; identity filtering happens in anonymizeActivity.
+  expect(query.where.type).toBeUndefined();
   expect(query.where.receivedAt.gte).toBeInstanceOf(Date);
   expect(query.select).toEqual({ customerId: true, status: true, items: { take: 21, select: { quantity: true, serviceUnit: true, service: { select: { category: true } } } } });
 });

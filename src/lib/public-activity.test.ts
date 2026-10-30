@@ -17,9 +17,31 @@ describe("public activity privacy boundary", () => {
     expect(anonymizeActivity(input)).toEqual([]);
     expect(anonymizeActivity(orders().map((o) => ({ ...o, status: "CANCELLED" })))).toEqual([]);
   });
-  it("excludes unknown categories, units and unlinked customers", () => {
-    expect(anonymizeActivity(orders().map((o) => ({ ...o, customerId: null })))).toEqual([]);
+  it("excludes unknown categories and units", () => {
+    expect(anonymizeActivity(orders().map((o) => ({ ...o, items: [{ quantity: 3, serviceUnit: "KG", service: { category: "Nope" } }] })))).toEqual([]);
     const input = orders(); input.forEach((o) => { o.items[0].service.category = "Laundry for Secret Name"; });
     expect(anonymizeActivity(input)).toEqual([]);
+  });
+});
+
+describe("anonymous orders in public activity", () => {
+  const anon = (count = 5) => Array.from({ length: count }, () => ({ customerId: null, status: "READY", items: [{ quantity: 4, serviceUnit: "KG", service: { category: "Cuci" } }] }));
+  it("includes anonymous orders once k threshold met (pseudonym identities)", () => {
+    expect(anonymizeActivity(anon(5))).toEqual([{ service: "Cuci", quantity: "≤5 kg", status: "Siap diambil" }]);
+    expect(anonymizeActivity(anon(4))).toEqual([]);
+  });
+  it("never leaks personal fields from anonymous orders", () => {
+    const input = anon(5).map((o, i) => ({ ...o, name: `Walk-in ${i}`, phone: "0812" }));
+    const out = JSON.stringify(anonymizeActivity(input));
+    expect(out).not.toMatch(/Walk-in|0812/);
+  });
+  it("counts anonymous orders as distinct identities, not pooled with customers", () => {
+    // 4 anon + 1 identified = 5 distinct identities -> reaches the threshold,
+    // but removing any single identity must drop below it.
+    const one = { status: "READY", items: [{ quantity: 4, serviceUnit: "KG", service: { category: "Cuci" } }] };
+    expect(anonymizeActivity([...anon(4), { customerId: "p1", ...one }])).toEqual([{ service: "Cuci", quantity: "≤5 kg", status: "Siap diambil" }]);
+    expect(anonymizeActivity([...anon(3), { customerId: "p1", ...one }])).toEqual([]);
+    // Duplicate anonymous counts are impossible: each null order is its own identity.
+    expect(anonymizeActivity(anon(2).concat(anon(2)))).toEqual([]);
   });
 });

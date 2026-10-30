@@ -237,6 +237,15 @@
   /* ---------------------------------------------------------- table */
   .table-wrap {
     @apply surface w-full overflow-x-auto;
+    /* Mobile: subtle scroll affordance so wide tables don't look broken. */
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+
+  .table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
   }
 
   .table {
