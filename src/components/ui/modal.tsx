@@ -68,7 +68,7 @@ export function Modal({
         ref={panelRef}
         tabIndex={-1}
         className={cn(
-          "card relative z-10 w-full animate-fade-up rounded-b-none shadow-lift sm:rounded-xl2",
+          "card relative z-10 flex max-h-[100dvh] w-full animate-fade-up flex-col rounded-b-none pb-[env(safe-area-inset-bottom)] shadow-lift sm:max-h-[85dvh] sm:rounded-xl2",
           size === "sm" && "max-w-sm",
           size === "md" && "max-w-lg",
           size === "lg" && "max-w-3xl",
@@ -83,8 +83,8 @@ export function Modal({
             <X className="h-4 w-4" />
           </Button>
         </div>
-        <div className="max-h-[70vh] overflow-y-auto px-5 py-4">{children}</div>
-        {footer ? <div className="flex flex-wrap items-center justify-end gap-2 border-t px-5 py-4">{footer}</div> : null}
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        {footer ? <div className="flex flex-wrap items-center justify-end gap-2 border-t px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{footer}</div> : null}
       </div>
     </div>
   );
