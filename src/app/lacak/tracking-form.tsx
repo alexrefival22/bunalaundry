@@ -86,10 +86,18 @@ function StatusCard({ result }: { result: TrackResult }) {
   );
 }
 
-export function TrackingForm({ initialOrderNo }: { initialOrderNo?: string }) {
+export function TrackingForm({
+  initialOrderNo,
+  tokenInvalid = false,
+}: {
+  initialOrderNo?: string;
+  tokenInvalid?: boolean;
+}) {
   const [orderNo, setOrderNo] = useState(initialOrderNo?.trim() ?? "");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(
+    tokenInvalid ? "Tautan pelacakan tidak valid atau sudah tidak berlaku. Silakan masukkan nomor pesanan secara manual." : null,
+  );
   const [result, setResult] = useState<TrackResult | null>(null);
 
   const lookup = useCallback(async (value: string) => {

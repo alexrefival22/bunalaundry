@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { getSettings } from "@/lib/settings";
 import { BrandMark } from "../landing/brand-mark";
 import { TrackingForm } from "./tracking-form";
+import { resolveTrackingLookup } from "@/lib/tracking-lookup";
 import { publicActivity } from "@/lib/public-activity-data";
 import { ActivityTicker } from "./activity-ticker";
 
@@ -18,11 +19,16 @@ export const dynamic = "force-dynamic";
 export default async function TrackPage({
   searchParams,
 }: {
-  searchParams: Promise<{ orderNo?: string; orderno?: string }>;
+  searchParams: Promise<{ orderNo?: string; orderno?: string; t?: string }>;
 }) {
   const params = await searchParams;
   // Toleransi huruf kecil (`orderno`) agar link tetap mengisi otomatis.
   const orderNo = (params.orderNo ?? params.orderno ?? "").trim();
+  // Signed token (`?t=…`, dipakai link WhatsApp) di-resolve di server:
+  // token valid -> auto-lookup pesanan tanpa input manual. Token tidak
+  // pernah dikirim balik ke client; hanya orderNo hasil verifikasi.
+  const lookup = resolveTrackingLookup({ token: params.t, orderNo });
+  const autoOrderNo = lookup.ok ? lookup.orderNo : "";
   const activities = await publicActivity().catch(() => []);
   let businessName = "Buna Laundry";
   let logoUrl = "";
@@ -68,7 +74,7 @@ export default async function TrackPage({
         </div>
 
         <div className="mt-8">
-          <TrackingForm initialOrderNo={orderNo} />
+          <TrackingForm initialOrderNo={autoOrderNo} tokenInvalid={lookup.ok ? false : lookup.error === "invalid_token"} />
         </div>
         <ActivityTicker activities={activities} />
       </main>

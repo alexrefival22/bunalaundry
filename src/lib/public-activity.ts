@@ -15,8 +15,12 @@ export type PublicActivity = { service: string; quantity: string; status: string
  */
 export function anonymizeActivity(orders: Candidate[]): PublicActivity[] {
   const groups = new Map<string, { customers: Set<string>; activity: PublicActivity }>();
-  for (const order of orders) {
-    if (!order.customerId || !ACTIVITY_STATUSES.includes(order.status)) continue;
+  for (const [index, order] of orders.entries()) {
+    if (!ACTIVITY_STATUSES.includes(order.status)) continue;
+    // Anonymous orders (walk-in/partner, no Customer link) stay in the pool with
+    // a per-order pseudonym identity: they can never be re-identified, and the
+    // k >= ACTIVITY_THRESHOLD distinct-identity rule still applies before display.
+    const identity = order.customerId ?? `anon-order:${index}`;
     const status = order.status === "WASHING" ? "Sedang dicuci" :
       order.status === "READY" ? "Siap diambil" : order.status === "COMPLETED" ? "Selesai" : "Sedang diproses";
     const totals = new Map<string, { category: string; unit: string; quantity: number }>();
@@ -35,7 +39,7 @@ export function anonymizeActivity(orders: Candidate[]): PublicActivity[] {
       const activity = { service: item.category, quantity: `${band} ${units[item.unit]}`, status };
       const key = JSON.stringify(activity);
       const group = groups.get(key) ?? { customers: new Set<string>(), activity };
-      group.customers.add(order.customerId);
+      group.customers.add(identity);
       groups.set(key, group);
     }
   }
