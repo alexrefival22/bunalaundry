@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
   // `.next` when the variable is not set.
   distDir: process.env.BUNA_NEXT_DIST_DIR || ".next",
   experimental: {
+      cpus: 1,
+  workerThreads: false,
     serverActions: {
       bodySizeLimit: "2mb",
     },

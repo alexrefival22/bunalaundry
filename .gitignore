@@ -37,3 +37,18 @@ tmp-inspect.sql
 # Workspace asisten (plans/config lokal)
 /.kilo/
 
+
+# BUNA Laundry - protect local secrets and runtime files
+.env.*
+!.env.example
+*.bak-gateway
+*.qris-reference
+*.backup*
+/tmp/
+/whatsapp-cron-command.txt
+/.whatsapp-worker.lock
+
+# Deployment documentation requiring credential sanitization
+/BUNA-QRIS-STAGING-SETUP.md
+/BUNA-QRIS-STAGING-TEST-PLAN.md
+/BUNA-STAGING-DEPLOYMENT-PRECHECK.md

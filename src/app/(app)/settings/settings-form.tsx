@@ -54,6 +54,11 @@ export type SettingsFormValues = {
   whatsappWablasUrl: string;
   notifyOnStatusChange: boolean;
   templates: Record<NotificationEvent, string>;
+  qrisEnabled: boolean;
+  qrisImage: string;
+  qrisMerchantName: string;
+  qrisInstructions: string;
+  qrisWhatsappNumber: string;
 };
 
 function toForm(settings: AppSettings): SettingsFormValues {
@@ -92,6 +97,11 @@ function toForm(settings: AppSettings): SettingsFormValues {
     whatsappWablasUrl: settings.whatsappWablasUrl,
     notifyOnStatusChange: settings.notifyOnStatusChange,
     templates: { ...settings.templates },
+    qrisEnabled: settings.qrisEnabled,
+    qrisImage: settings.qrisImage,
+    qrisMerchantName: settings.qrisMerchantName,
+    qrisInstructions: settings.qrisInstructions,
+    qrisWhatsappNumber: settings.qrisWhatsappNumber,
   };
 }
 
@@ -130,9 +140,11 @@ export function SettingsForm({
   const [error, setError] = useState<string | null>(null);
   const [logoUploading, setLogoUploading] = useState(false);
   const [heroUploading, setHeroUploading] = useState(false);
+  const [qrisUploading, setQrisUploading] = useState(false);
   const [previewEvent, setPreviewEvent] = useState<NotificationEvent>("READY");
   const logoInputRef = useRef<HTMLInputElement>(null);
   const heroInputRef = useRef<HTMLInputElement>(null);
+  const qrisInputRef = useRef<HTMLInputElement>(null);
 
   function set<K extends keyof SettingsFormValues>(key: K, value: SettingsFormValues[K]) {
     setValues((current) => ({ ...current, [key]: value }));
@@ -258,6 +270,62 @@ export function SettingsForm({
     }
   }
 
+  async function onQrisFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const allowed = ["image/png", "image/jpeg", "image/webp"];
+    if (!allowed.includes(file.type)) {
+      toastError("Format tidak didukung", "Gambar QRIS harus berupa PNG, JPEG, atau WebP.");
+      event.target.value = "";
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      toastError("File terlalu besar", "Ukuran gambar QRIS maksimal 2 MB.");
+      event.target.value = "";
+      return;
+    }
+
+    setQrisUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const response = await fetch("/api/settings/qris", { method: "POST", body: formData });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) {
+        toastError("Gagal mengunggah QRIS", payload?.error?.message ?? "Silakan coba lagi.");
+        return;
+      }
+      const next = (payload as { data?: { settings?: AppSettings } } | null)?.data?.settings;
+      if (next) set("qrisImage", next.qrisImage);
+      success("QRIS diperbarui", "Gambar QRIS baru siap dipakai pelanggan.");
+    } catch {
+      toastError("Gagal mengunggah QRIS", "Tidak dapat terhubung ke server.");
+    } finally {
+      setQrisUploading(false);
+      event.target.value = "";
+    }
+  }
+
+  async function onRemoveQris() {
+    if (!confirm("Hapus gambar QRIS? Pembayaran QRIS akan otomatis dinonaktifkan.")) return;
+    setQrisUploading(true);
+    try {
+      const response = await fetch("/api/settings/qris", { method: "DELETE" });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) {
+        toastError("Gagal menghapus QRIS", payload?.error?.message ?? "Silakan coba lagi.");
+        return;
+      }
+      set("qrisImage", "");
+      set("qrisEnabled", false);
+      success("QRIS dihapus", "Pelanggan tidak dapat membayar via QRIS sampai gambar diunggah ulang.");
+    } catch {
+      toastError("Gagal menghapus QRIS", "Tidak dapat terhubung ke server.");
+    } finally {
+      setQrisUploading(false);
+    }
+  }
+
   const previewVars: Record<string, string> = {
     customer: "Ibu Sari",
     partner: "Hotel Mawar",
@@ -318,6 +386,10 @@ export function SettingsForm({
       "whatsapp.wablasUrl": values.whatsappWablasUrl.trim(),
       "whatsapp.notifyOnStatusChange": String(values.notifyOnStatusChange),
       "whatsapp.templates": JSON.stringify(values.templates),
+      "qris.enabled": String(values.qrisEnabled && Boolean(values.qrisImage.trim())),
+      "qris.merchantName": values.qrisMerchantName.trim(),
+      "qris.instructions": values.qrisInstructions.trim(),
+      "qris.whatsappNumber": values.qrisWhatsappNumber.trim(),
     };
 
     const result = await api.patch<{ settings: AppSettings }>("/api/settings", { values: patch });
@@ -751,6 +823,127 @@ export function SettingsForm({
             Logo belum diunggah. Unggah logo di bagian identitas bisnis agar invoice menampilkannya.
           </p>
         ) : null}
+      </Section>
+
+      <Section
+        title="Pembayaran QRIS"
+        description="Tampilkan QRIS statis merchant di halaman lacak pesanan. Verifikasi pembayaran tetap manual oleh admin."
+      >
+        <CheckboxField
+          label="Aktifkan pembayaran QRIS"
+          description="Tombol Bayar Sekarang hanya muncul bila aktif dan gambar QRIS sudah diunggah."
+          checked={values.qrisEnabled}
+          onChange={(event) => set("qrisEnabled", event.target.checked)}
+          disabled={readOnly}
+        />
+
+        <Field
+          label="Gambar QRIS merchant"
+          htmlFor="qris-image"
+          hint="PNG/JPEG/WebP, maksimal 2 MB. Gunakan gambar QRIS resmi GoPay Merchant apa adanya (jangan di-crop/diedit)."
+        >
+          <div className="flex flex-wrap items-center gap-4">
+            <div
+              className="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-xl border"
+              style={{ backgroundColor: "rgb(var(--surface-muted))" }}
+            >
+              {values.qrisImage ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={values.qrisImage} alt="Pratinjau QRIS" className="h-full w-full object-contain" />
+              ) : (
+                <ImageIcon className="h-6 w-6 text-muted" />
+              )}
+            </div>
+            <div className="flex min-w-0 flex-col gap-2">
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  loading={qrisUploading}
+                  disabled={readOnly}
+                  onClick={() => qrisInputRef.current?.click()}
+                >
+                  {!qrisUploading ? <Upload className="h-3.5 w-3.5" /> : null}
+                  {values.qrisImage ? "Ganti QRIS" : "Unggah QRIS"}
+                </Button>
+                {values.qrisImage ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={readOnly || qrisUploading}
+                    onClick={onRemoveQris}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Hapus QRIS
+                  </Button>
+                ) : null}
+              </div>
+              <p className="text-xs text-muted">
+                {values.qrisEnabled && !values.qrisImage
+                  ? "Aktif, tetapi gambar QRIS belum ada — pelanggan tidak akan melihat tombol bayar."
+                  : "Gambar disimpan di direktori upload persisten (UPLOAD_DIR), di luar folder build."}
+              </p>
+            </div>
+          </div>
+          <input
+            ref={qrisInputRef}
+            id="qris-image"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="sr-only"
+            disabled={readOnly}
+            onChange={onQrisFile}
+          />
+        </Field>
+
+        <FormGrid>
+          <Field
+            label="Nama merchant"
+            htmlFor="qris-merchant-name"
+            hint="Ditampilkan pada panel pembayaran pelanggan."
+          >
+            <Input
+              id="qris-merchant-name"
+              value={values.qrisMerchantName}
+              onChange={(event) => set("qrisMerchantName", event.target.value)}
+              maxLength={80}
+              placeholder="Buna Laundry"
+              disabled={readOnly}
+            />
+          </Field>
+          <Field
+            label="Nomor WhatsApp konfirmasi"
+            htmlFor="qris-wa-number"
+            hint="Nomor admin tujuan bukti pembayaran (08xx atau 62xx)."
+          >
+            <Input
+              id="qris-wa-number"
+              value={values.qrisWhatsappNumber}
+              onChange={(event) => set("qrisWhatsappNumber", event.target.value)}
+              maxLength={20}
+              inputMode="tel"
+              placeholder="0812xxxxxxx"
+              disabled={readOnly}
+            />
+          </Field>
+        </FormGrid>
+
+        <Field
+          label="Instruksi pembayaran"
+          htmlFor="qris-instructions"
+          hint="Tampil di bawah gambar QRIS pada halaman pelacakan."
+        >
+          <Textarea
+            id="qris-instructions"
+            rows={3}
+            value={values.qrisInstructions}
+            onChange={(event) => set("qrisInstructions", event.target.value)}
+            maxLength={600}
+            disabled={readOnly}
+          />
+        </Field>
       </Section>
 
       <Section

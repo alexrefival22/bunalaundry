@@ -51,3 +51,35 @@ export async function publicOrderStatus(rawOrderNo: string): Promise<PublicOrder
     })),
   };
 }
+
+/**
+ * Server-derived payment figures for the QRIS panel.
+ *
+ * Kept separate from `publicOrderStatus` so `/api/track` keeps exposing exactly
+ * the same fields it did before this feature (no widened public projection).
+ */
+export type PublicOrderPayment = {
+  orderNo: string;
+  total: number;
+  paidAmount: number;
+  dueAmount: number;
+};
+
+export async function publicOrderPayment(rawOrderNo: string): Promise<PublicOrderPayment | null> {
+  const orderNo = rawOrderNo.trim().toUpperCase();
+  if (!orderNo) return null;
+
+  const order = await prisma.order.findUnique({
+    where: { orderNo },
+    select: { orderNo: true, total: true, paidAmount: true, dueAmount: true },
+  });
+
+  if (!order) return null;
+
+  return {
+    orderNo: order.orderNo,
+    total: order.total,
+    paidAmount: order.paidAmount,
+    dueAmount: order.dueAmount,
+  };
+}
