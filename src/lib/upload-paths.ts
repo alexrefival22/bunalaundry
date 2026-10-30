@@ -39,6 +39,12 @@ export function uploadDirs(): string[] {
 
 export function uploadFilePath(dir: string, name: string): string {
   const base = path.resolve(dir);
+  // Reject Windows-style separators explicitly: on Linux a name like
+  // "..\\secret.txt" is a legal filename, but the intent is traversal and
+  // Windows hosts would resolve it as a parent escape.
+  if (name.includes("\\")) {
+    throw new Error("Path file upload tidak valid.");
+  }
   const resolved = path.resolve(base, name);
   if (resolved === base || !resolved.startsWith(`${base}${path.sep}`)) {
     throw new Error("Path file upload tidak valid.");
