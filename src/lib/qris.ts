@@ -8,8 +8,17 @@ import { dueAmountFor, paymentStatusFor } from "./pricing";
 /** Only digits, 8-15 chars is a usable wa.me target (same rule as the app). */
 export function normalizeWhatsappNumber(raw: string | null | undefined): string | null {
   const digits = (raw ?? "").replace(/\D/g, "");
-  if (digits.length < 8 || digits.length > 15) return null;
-  return digits;
+  // Convert local Indonesian formats to the E.164 form wa.me requires:
+  // 08xx / 8xx -> 628xx. Numbers already in 62xx form pass through.
+  const normalized = digits.startsWith("62")
+    ? digits
+    : digits.startsWith("0")
+      ? `62${digits.slice(1)}`
+      : digits.startsWith("8")
+        ? `62${digits}`
+        : digits;
+  if (normalized.length < 8 || normalized.length > 15) return null;
+  return normalized;
 }
 
 export type QrisEligibilityInput = {
