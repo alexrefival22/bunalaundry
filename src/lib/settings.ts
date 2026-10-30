@@ -95,6 +95,13 @@ const DEFAULTS: Record<string, string> = {
   "whatsapp.wablasUrl": "",
   "whatsapp.notifyOnStatusChange": "true",
   "whatsapp.templates": JSON.stringify(DEFAULT_TEMPLATES),
+  // QRIS payment panel. Kept in DEFAULTS so SETTING_KEYS whitelists them —
+  // without these the QRIS settings save silently drops every qris.* key.
+  "qris.enabled": "false",
+  "qris.imageUrl": "",
+  "qris.merchantName": "",
+  "qris.instructions": "",
+  "qris.whatsappNumber": "",
 };
 
 export const SETTING_KEYS = Object.keys(DEFAULTS);
