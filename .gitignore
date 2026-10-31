@@ -37,8 +37,6 @@ tmp-inspect.sql
 # Workspace asisten (plans/config lokal)
 /.kilo/
 
-<<<<<<< HEAD
-
 # BUNA Laundry - protect local secrets and runtime files
 .env.*
 !.env.example
@@ -46,6 +44,7 @@ tmp-inspect.sql
 *.qris-reference
 *.backup*
 /tmp/
+tmp/
 /whatsapp-cron-command.txt
 /.whatsapp-worker.lock
 

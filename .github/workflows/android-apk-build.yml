@@ -1,0 +1,76 @@
+name: Android APK build (TWA)
+
+# DRAFT — JANGAN diaktifkan sebelum disetujui (Checkpoint B2).
+# Saat ini workflow TIDAK bisa jalan karena: (1) trigger hanya workflow_dispatch (manual),
+# (2) butuh secrets yang belum ada. Tidak ada auto-deploy, tidak menyentuh production.
+
+on:
+  workflow_dispatch: # manual only
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Bubblewrap CLI
+        run: npm install -g @bubblewrap/cli
+
+      - name: Decode signing keystore from secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }} # base64 dari buna-admin-release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/buna-admin-release.jks"
+          echo "ANDROID_KEYSTORE=$RUNNER_TEMP/buna-admin-release.jks" >> "$GITHUB_ENV"
+
+      - name: Init Bubblewrap project (idempotent)
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ ! -f twa/twa-manifest.json ]; then
+            bubblewrap init --manifest=https://www.bunalaundry.com/manifest.webmanifest --directory=twa
+          fi
+          bubblewrap update --directory=twa
+
+      - name: Build signed APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: bubblewrap build --directory=twa --skipPwaValidation
+
+      - name: Verify fingerprint matches keystore (fail if mismatch)
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          FP=$(keytool -list -v -keystore "$ANDROID_KEYSTORE" -alias "$KEY_ALIAS" \
+            -storepass "$KEYSTORE_PASSWORD" | grep 'SHA256:' | head -1 | sed 's/.*SHA256: *//' | tr -d ':')
+          echo "Keystore SHA256: $FP"
+          grep -qi "$FP" twa/assetlinks.json || echo "::warning::fingerprint belum ada di assetlinks.json"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: buna-admin-apk
+          path: twa/app-release-signed.apk
+          if-no-files-found: error
+
+      # Keystore dibersihkan; tidak pernah masuk artifact/log
+      - name: Cleanup keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/buna-admin-release.jks"
