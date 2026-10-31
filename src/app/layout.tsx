@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { themeInitScript } from "@/lib/theme";
-import { faviconLogo, faviconVersion } from "@/lib/favicon-data";
 
 const baseMetadata: Metadata = {
   title: {
@@ -14,9 +13,8 @@ const baseMetadata: Metadata = {
   manifest: "/manifest.webmanifest",
 };
 
-export async function generateMetadata(): Promise<Metadata> {
-  const logo = await faviconLogo().catch(() => "");
-  return { ...baseMetadata, icons: { icon: [{ url: `/api/favicon?v=${faviconVersion(logo)}`, type: "image/png", sizes: "64x64" }] } };
+export function generateMetadata(): Metadata {
+  return { ...baseMetadata, icons: { icon: [{ url: `/favicon.ico`, type: "image/x-icon", sizes: "16x16 32x32 48x48" }] } };
 }
 
 export const viewport: Viewport = {
