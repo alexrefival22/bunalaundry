@@ -29,11 +29,12 @@
     }
   },
   "include": [
-    "next-env.d.ts",
     "**/*.ts",
     "**/*.tsx",
+    ".next-local/types/**/*.ts",
     ".next/types/**/*.ts",
-    ".next-local/types/**/*.ts"
+    "next-env.d.ts",
+    "/tmp/buna-next-b2c2/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

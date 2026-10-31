@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "BUNA Laundry Admin",
-    short_name: "BUNA Admin",
+    name: "BunaLaundry Admin",
+    short_name: "BunaLaundry Admin",
     description: "Aplikasi admin/owner BUNA Laundry — dashboard, pesanan, penagihan, laporan.",
     id: "/dashboard",
     start_url: "/dashboard",
