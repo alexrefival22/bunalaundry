@@ -11,6 +11,7 @@ const baseMetadata: Metadata = {
   description:
     "Sistem manajemen laundry: pesanan, pelanggan, partner/korporat, penagihan, laporan, target dan notifikasi WhatsApp.",
   applicationName: "Buna Laundry",
+  manifest: "/manifest.webmanifest",
 };
 
 export async function generateMetadata(): Promise<Metadata> {
