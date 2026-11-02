@@ -16,7 +16,7 @@ cd android
 
 APK di `android/app/build/outputs/apk/debug/app-debug.apk`. Config plugin standalone menyertakan JS/assets agar tidak memerlukan server Metro. Debug key hanya untuk pengujian internal. Folder Android hasil prebuild tidak di-commit.
 
-Workflow manual `.github/workflows/native-mobile-apk.yml` menyediakan alternatif Linux. Pilih branch feature/buna-android-mobile-app, jalankan Native mobile internal APK. Workflow tidak men-deploy website dan tidak menjalankan migrasi database.
+Workflow pull request dan manual `.github/workflows/native-mobile-apk.yml` menyediakan alternatif Linux. Pilih branch feature/buna-android-mobile-app, jalankan Native mobile internal APK. CI memasang dan menguji dependensi mobile secara mandiri. Workflow tidak men-deploy website dan tidak menjalankan migrasi database.
 
 Untuk staging, isi EXPO_PUBLIC_API_URL dengan HTTPS staging sebelum prebuild/build. Nilai ini publik dan tidak boleh berisi secret. Backend staging memerlukan endpoint additive /api/auth/me dari branch ini; produksi belum diubah.
 
