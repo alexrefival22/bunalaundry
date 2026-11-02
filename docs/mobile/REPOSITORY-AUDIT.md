@@ -57,3 +57,9 @@ Login memakai password verifier dan throttle berbasis email/IP di database, audi
 - src/app/(app)/portal/reports/page.tsx
 - src/app/(app)/portal/invoices/[id]/page.tsx
 - src/app/i/[token]/page.tsx
+## Temuan keamanan lanjutan dari kode
+
+1. GET /api/settings memerlukan settings.view lalu mengembalikan getSettings() utuh. AppSettings mencakup whatsappFonnteToken dan whatsappWablasToken. ADMIN memiliki settings.view tanpa settings.manage. Nilai token produksi tidak diambil dalam audit ini. Evaluasi pemisahan respons pengaturan yang aman dan status credential (bukan nilai credential) sebelum modul pengaturan dipasang di mobile.
+2. addOrderPayment (src/lib/orders.ts, sekitar baris 717) membaca order beserta pembayaran di dalam transaksi lalu memeriksa sisa dan membuat pembayaran. Tidak ada SELECT FOR UPDATE/isolation Serializable pada jalur ini. Dua transaksi bisa membaca sisa yang sama sebelum salah satunya menulis. Counter nomor dokumen bukan pengganti lock sebelum validasi saldo. Ini temuan risiko dari inspeksi kode, belum direproduksi ke database. Siapkan serialisasi per pesanan, idempotensi, uji dua koneksi PostgreSQL, serta uji interaksi pembayaran/refund/edit/cancel di staging. Fence perangkat tidak melindungi dari dua perangkat berbeda.
+
+Keduanya belum diubah di backend; tidak ada perubahan produksi. Pengujian dan review kontrak diperlukan agar integrasi website tetap kompatibel.
