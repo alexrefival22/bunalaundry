@@ -30,6 +30,7 @@ jobs:
           packages: platform-tools
           log-accepted-android-sdk-licenses: false
       - run: npm ci
+      - run: npm test
       - run: npx tsc --noEmit
       - run: npx expo prebuild --platform android --no-install
       - run: chmod +x android/gradlew && cd android && ./gradlew assembleDebug --no-daemon

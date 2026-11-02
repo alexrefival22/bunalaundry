@@ -15,6 +15,22 @@ beforeEach(() => {
   vi.unstubAllGlobals();
 });
 describe("mobile transport", () => {
+  it("handles a hosting HTML error without exposing parser errors", async () => {
+    store.set("session", "old");
+    const expired = vi.fn();
+    onExpired(expired);
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response("<html>Unauthorized</html>", { status: 401 }),
+        ),
+    );
+    await expect(request("/api/orders")).rejects.toThrow("Sesi berakhir");
+    expect(store.has("session")).toBe(false);
+    expect(expired).toHaveBeenCalledOnce();
+  });
   it("stores login cookie without password and sends it to the API", async () => {
     const fetcher = vi
       .fn()

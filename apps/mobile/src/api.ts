@@ -34,10 +34,19 @@ export async function request<T = any>(
         throw new Error("Sesi perangkat belum didukung. Hubungi pengelola.");
       await SecureStore.setItemAsync("session", "buna_session=" + token);
     }
-    const json = await res.json();
     if (res.status === 401 && path !== "/api/auth/login") {
       await SecureStore.deleteItemAsync("session");
       expired();
+    }
+    let json;
+    try {
+      json = await res.json();
+    } catch {
+      throw new Error(
+        res.status === 401
+          ? "Sesi berakhir. Silakan masuk kembali."
+          : "Server belum dapat melayani permintaan. Silakan hubungi pengelola.",
+      );
     }
     if (!res.ok)
       throw new Error(
