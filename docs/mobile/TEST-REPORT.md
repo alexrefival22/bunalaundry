@@ -1,0 +1,19 @@
+# Hasil pengujian — 2 November 2026
+
+- Backend: 25 suite, 346 tests lulus setelah prisma generate. Percobaan awal gagal 7 suite karena generated client belum tersedia; sesudah generate semua lulus. DATABASE_URL placeholder lokal port 1 digunakan hanya untuk generate, tidak menghubungi database.
+- Mobile transport mocked: 5 tests lulus (capture cookie, 401/session clear, uncertain write fence, success fence clear, URL guard).
+- Kesetaraan snapshot bisnis: 3 tests lulus.
+- TypeScript website dan mobile: lulus.
+- Bundel Hermes Android: lulus, Expo Router 1152 modul, 2.5 MB.
+- Expo prebuild Android: lulus. SDK 58, minSdk24, compileSdk37, targetSdk36.
+- APK Gradle: percobaan lokal masih memerlukan pemasangan NDK/build tools. Belum ada APK terverifikasi pada saat laporan ini ditulis.
+- Lint: dependensi telah dipasang; lint selesai tanpa error setelah perbaikan urutan import.
+- npm audit: root 18 temuan (11 moderate, 5 high, 2 critical); mobile awal 11 moderate. Belum triage menyeluruh; tidak menjalankan upgrade force pada backend.
+
+Belum diuji: login akun valid di staging, expiry/revocation di Android nyata, customer/order/payment/status E2E, duplicate submits lintas perangkat, UI 360/393/412 dp, font besar, keyboard/back/lifecycle, instalasi/update APK, thermal printer, jaringan terputus saat transaksi. Tidak ada perangkat terhubung (adb devices kosong). Tidak ada transaksi atau WhatsApp produksi dilakukan.
+
+Status acceptance: implementasi sebagian, belum production-ready. Lihat FEATURE-INVENTORY untuk fitur yang belum selesai. Tes mocked tidak membuktikan integrasi produksi.
+
+Staging dikonfirmasi pengguna: https://staging.bunalaundry.com. Pemeriksaan HTTP tanpa login: beranda 200, /api/orders 401, /api/auth/me 404. Tidak ada request mutasi dilakukan. /auth/me harus dipasang di staging sebelum uji login aplikasi.
+
+Build lokal gagal: NDK tidak lengkap; perbaikan ekstraksi terhenti karena disk penuh. Pembersihan folder sementara sudah diizinkan pengguna tetapi tetap ditolak kebijakan alat. Workflow PR menyediakan build Linux tanpa bergantung disk lokal.
