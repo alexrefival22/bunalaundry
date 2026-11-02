@@ -4,7 +4,7 @@ Source: `apps/mobile`. Nama BUNA Laundry, package `com.bunalaundry.operasional`,
 
 ## Pengujian lokal
 
-Pasang Node 22+, JDK 17, Android SDK dan build tools yang diminta Gradle. Dari apps/mobile:
+Pasang Node 22+, JDK 17, Android SDK dan build tools yang diminta Gradle. Pada Windows gunakan checkout dengan path sangat pendek untuk menghindari batas path Ninja/CMake; build pada path Documents/Codex yang panjang sudah terbukti gagal pada modul native. Workflow Linux adalah jalur build yang disiapkan. Dari apps/mobile:
 
 ```powershell
 npm ci

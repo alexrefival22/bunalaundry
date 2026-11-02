@@ -21,3 +21,7 @@ Build lokal gagal: NDK tidak lengkap; perbaikan ekstraksi terhenti karena disk p
 Validasi lanjutan: Expo Doctor 20/20 lulus setelah konfigurasi splash dipindahkan ke plugin SDK 58. Mobile TypeScript, lint, 6 tests pada Vitest 5.0.5 lulus. CI percobaan pertama gagal paket SDK tools yang sudah dihentikan; kedua gagal karena dependensi test sebelumnya hanya tersedia di root. Keduanya sudah diperbaiki; run berikutnya sedang berjalan.
 
 Pemeriksaan akhir website: 26 suite / 349 tests lulus dan TypeScript lulus. Pengguna mengonfirmasi staging memakai database terpisah serta WhatsApp simulasi; akun/hosting belum diakses.
+
+NDK lokal akhirnya dilengkapi (5.572 file), Android Build Tools 37 terpasang, bundel dan 28 aset masuk proses build. Build Windows arm64 kemudian gagal setelah 303 task pada Ninja/CMake: path objek native react-native-worklets dan react-native-screens terlalu panjang di workspace ini. Gunakan checkout berpath pendek atau workflow Linux; jangan mengubah kebijakan keamanan/registry Windows untuk mengatasinya.
+
+Pencarian akses hosting terbatas: konfigurasi SSH ditemukan tetapi autentikasi kunci ditolak. Tidak ditemukan sesi staging yang cocok di WinSCP/FileZilla. Alat kontrol browser/aplikasi gagal inisialisasi. Tidak ada kredensial yang dibaca/dipublikasikan atau perubahan staging yang dijalankan.
