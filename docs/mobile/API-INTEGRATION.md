@@ -1,6 +1,39 @@
 # Kontrak API dari kode
 
-Sumber: main 56b22274d3f07700c52a355a2a424bc8d4067f64. Endpoint me sudah dideploy dan diuji pada staging tanggal 3 November 2026; produksi tidak diubah.
+Audit dasar: main 56b22274d3f07700c52a355a2a424bc8d4067f64. Cuplikan handler di bagian bawah adalah arsip audit dasar; kontrak tambahan versi 2.1 dijelaskan di bawah. Endpoint me sebelumnya sudah dideploy dan diuji pada staging tanggal 3 November 2026; produksi tidak diubah. Build staging untuk lima file pendukung notifikasi pembayaran sedang berlangsung saat pembaruan ini; jangan menganggap kontrak baru sudah aktif di server sampai hasil deployment terkonfirmasi pada TEST-REPORT.
+
+## Kontrak aplikasi 2.1
+
+Nama aplikasi BunaLaundry App, konfigurasi 2.1.0/code 4. Semua fitur berikut tetap memakai permission server existing dan tidak memerlukan migrasi skema database.
+
+|Alur|Request mobile|Respons/perilaku|
+|---|---|---|
+|Pilih pelanggan Kasir|GET /api/customers?status=active&pageSize=5&page=…&q=…|rows/pageCount; pencarian di server, maksimal 5 opsi, hasil lama diabaikan saat pencarian berubah|
+|Tambah pelanggan Menu|POST /api/customers|customerSchema: name wajib 2–120, phone opsional maks24, email maks160, address maks400, notes maks500; active true; memerlukan customers.manage|
+|Pesanan dan diskon|POST /api/orders|discountType PERCENT/FIXED/null, discountValue bilangan bulat, discountReason maks200; kalkulasi/validasi diskon server tetap menentukan nominal akhir|
+|WhatsApp pesanan baru|sendNotification pada POST /api/orders|Checklist independen dari notifikasi uang muka; respons notification|
+|WhatsApp uang muka|advancePayment.sendNotification pada POST /api/orders|Opsional/default false untuk kompatibilitas pemanggil lama; hanya saat ada pembayaran; respons paymentNotification terpisah|
+|WhatsApp pembayaran|sendNotification pada POST /api/orders/[id]/payments|Opsional/default false; respons order, receiptNo, notification; refund tidak dikirim sebagai PAYMENT_RECEIVED|
+|Terbitkan invoice|POST /api/orders/[id]/invoice dengan sendNotification|Checklist menentukan notifikasi saat terbit, respons notification|
+|Kirim ulang invoice|POST /api/invoices/[id]/send setelah checklist/aksi eksplisit|Memakai endpoint kirim ulang existing dan menampilkan hasil notifikasi|
+|Ubah status|PATCH /api/orders/[id]/status dengan status, note, notify|Dropdown hanya menampilkan transisi yang diizinkan role; template notifikasi status tersedia untuk READY, DELIVERING, COMPLETED sesuai pengaturan|
+|Ekspor PDF invoice|GET /api/invoices/[id]/pdf dengan Cookie sesi dan Accept application/pdf|Biner PDF canonical web/snapshot server, bukan menyusun ulang nominal pada mobile|
+
+Pelanggan baru di Kasir dibuat bersama pesanan melalui customerName/customerPhone. Form tambah pelanggan Menu memakai POST terpisah; keduanya tidak dijalankan bersamaan untuk pelanggan yang sama. Pembuatan pelanggan tidak memiliki pemicu WhatsApp pada web/API, sehingga tidak menampilkan checklist pengiriman fiktif.
+
+### Notifikasi bukti pembayaran
+
+PAYMENT_RECEIVED memakai template bawaan baru dengan receipt_no, payment_amount, payment_method, due_amount dan variabel pesanan existing. parseTemplates menggabungkan template tersimpan dengan default sehingga konfigurasi lama tetap mendapatkan template baru. Daftar event/label di constants juga disalin persis ke domain mobile.
+
+Dedupe key: order:{orderId}:PAYMENT_RECEIVED:{receiptNo}. Pembayaran cicilan berbeda mempunyai nomor bukti berbeda sehingga tidak saling meniadakan. Nomor bukti wajib tersedia untuk event ini. Provider gateway mengantrekan notifikasi di dalam transaksi database pembayaran yang sama, tanpa network I/O di transaksi; kegagalan persist antrean membatalkan transaksi. Provider lain berjalan setelah commit; kegagalan notifikasi dikembalikan sebagai hasil FAILED dan tidak menyatakan pembayaran tersimpan sebagai gagal. Pengaturan WhatsApp global tetap dihormati, dan aplikasi membedakan SENT, SIMULATED, antrean, SKIPPED, FAILED serta hasil belum pasti.
+
+### Unduhan PDF
+
+exportInvoicePdf menggunakan expo/fetch dengan cookie sesi dari SecureStore, timeout 30 detik dan redirect:error. Respons 401 membersihkan sesi; respons wajib application/pdf dan berawalan %PDF-. File disimpan di cache privat, lalu dibagikan melalui share sheet dengan MIME application/pdf. Cookie tidak dimasukkan ke URL atau diteruskan ke URL redirect. Belum diuji di perangkat Android nyata.
+
+### Bukti pemeriksaan 2.1
+
+360 tes backend dan 29 mobile lulus; bundel Android berhasil. Fixture browser untuk App aktual memeriksa payload checkout diskon 10% Rp35.000 menjadi Rp31.500, sendNotification false/advancePayment.sendNotification true, status READY, invoice/PDF mock dan tambah pelanggan. Tidak ada transaksi atau pesan WhatsApp nyata dalam pengujian fixture/mocked; pengujian ini tidak menggantikan integrasi perangkat dan staging.
 
 Semua JSON standar memakai `{data}` atau `{error:{message,details}}`; PDF/upload merupakan pengecualian. Sesi cookie buna_session, TTL 7 hari, server memeriksa pengguna aktif dan permission setiap request. Origin guard tetap dipertahankan. Android menyimpan cookie di SecureStore dan mengirim Cookie secara eksplisit. Perilaku Set-Cookie harus diuji di perangkat.
 

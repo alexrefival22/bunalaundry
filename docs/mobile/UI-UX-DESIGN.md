@@ -1,23 +1,37 @@
-# UI/UX
+# UI/UX BunaLaundry App — 2.1
 
-Biru cobalt #2459FF, putih, teks ink #111D34 dan teks sekunder #607184. Theme terpusat src/theme.ts. Komposisi editorial memakai headline besar, ringkasan angka, daftar pesanan dengan garis pemisah dan ilustrasi clay. Font scaling native tetap aktif, area aman dan keyboard avoidance.
+Nama aplikasi BunaLaundry App, versi konfigurasi 2.1.0/code 4. Navigasi bawah: Beranda, Kasir, Pesanan, Menu. Identitas visual memakai cobalt #2459FF, putih, teks ink #111D34 dan teks sekunder #607184, dengan theme terpusat di src/theme.ts.
 
-Navigasi bawah: Beranda, Kasir, Pesanan, Menu. Kasir 3 langkah lalu detail/invoice hasil server. Konfirmasi sebelum transaksi/status/logout. Status memakai kata, bukan warna saja. Rupiah id-ID. Empty/error/loading tersedia. Screen native belum diuji visual pada 360/393/412 dp atau font besar; aksesibilitas tidak boleh dinyatakan lulus.
+## Arah visual dan ukuran
 
-## Redesign 0.2.0 — 3 November 2026
+Arah bold yang dipilih pengguna dipertahankan: headline Masuk/Bersih/Beres, strip ringkasan angka, daftar pesanan bergaris pemisah dan ilustrasi clay laundry. Iterasi 2.1 mengecilkan ukuran visual menu/tombol, padding, judul, ikon dan navigasi agar lebih ringkas. Sasaran sentuh tetap minimal 48 dp; teks tetap mengikuti font scaling. Warna tidak menjadi satu-satunya penanda status atau pilihan.
 
-Beranda: sapaan, aksi penerimaan cucian, ringkasan dari API, pesanan terbaru. Kartu pesanan menampilkan nomor, status berlabel, pelanggan, layanan, total dan status pembayaran, dengan seluruh kartu bisa ditekan. Kasir: indikator tiga langkah, pilihan layanan dan pembayaran memakai radio row, input jumlah/berat besar. Menu bawah menggunakan ikon SVG konsisten, penanda aktif serta label. Tombol utama biru dibatasi pada aksi lanjut/simpan/konfirmasi; aksi sekunder memakai surface putih. Menu manajemen memakai baris berikon, bukan tombol utama berulang. Pergantian tab/langkah mengembalikan scroll ke atas.
+Gambar laundry-hero-v1.png dan laundry-menu-atlas-v1.png bersifat dekoratif; label native tetap tersedia. Kedua PNG asli berukuran 1254x1254 dengan alpha, dan atlas 3x3 diclip saat render. Prompt/peta atlas ada di assets/illustrations/ASSETS.md. Komponen reusable berada di OperationalUI.tsx, Artwork.tsx dan Touch.tsx.
 
-Implementasi reusable: apps/mobile/src/components/OperationalUI.tsx. Data nyata tetap berasal dari API existing; fixture desain hanya berada di work/ di luar APK. Tidak ada backend atau database yang diubah untuk redesign.
+## Splash dari aset pengguna
 
-Verifikasi: TypeScript, lint dan enam tes transport lulus. Komponen dirender pada React Native Web dengan adapter SVG web khusus review; lebar 360/393/412 diperiksa dan tidak ditemukan overflow horizontal pada pratinjau pesanan. Pemilihan layanan dan perpindahan tab diuji pada pratinjau. Ini bukan bukti pengujian UI Android/native, font scaling dan keyboard HP masih perlu diuji. Pratinjau kasir memakai komponen QuantityInput yang sama dengan source aplikasi.
+OpeningSplash.tsx memakai logo yang disertakan dalam buna-splash.zip dan mengadaptasi arah animasi kode menjadi komponen native. Tidak menambahkan pemutar MP4 atau WebView. Splash tampil maksimal 2,4 detik, memiliki tombol lewati dan tidak menunggu login/network. Mode kurangi gerakan menampilkan logo statis. Native splash OS memakai logo yang sama dengan latar putih; setelahnya animasi pembuka berjalan di dalam aplikasi.
 
-## Arah yang dipilih pengguna: bold, lalu diperhalus
+Respons tombol memakai skala singkat 0.985, kemudian kembali ke 1; perpindahan isi memakai opacity singkat. Keduanya mengikuti Reduce Motion, membersihkan listener/animasi saat unmount dan tidak menghapus state form. Scroll kembali ke atas saat tab, langkah atau detail berubah.
 
-Pengguna menolak arah kartu yang terlalu seragam dan memilih komposisi editorial yang lebih berani. Headline Masuk/Bersih/Beres, mesin cuci khas BUNA, ringkasan berupa strip dengan angka tegas, daftar pesanan tanpa bingkai kartu, navigasi ink navy. Setelah persetujuan arah, sudut/interaksi diperhalus dan ilustrasi clay biru-putih ditambahkan pada header, pintasan dan menu. Semua pilihan pelanggan/layanan/pembayaran tetap memakai label dan penanda aktif. Gambar bersifat dekoratif dan tidak menggantikan teks.
+## Kasir dan pelanggan
 
-Assets: laundry-hero-v1.png dan laundry-menu-atlas-v1.png, masing-masing 1254x1254 dengan alpha. Atlas 3x3 diclip saat render tanpa mengubah file sumber, sehingga satu bitmap lokal dapat dipakai ulang. Hero menyesuaikan lebar layar serta fontScale. Set ilustrasi dibuat melalui built-in imagegen; prompt dan peta atlas disimpan pada assets/illustrations/ASSETS.md.
+Kasir terdiri dari tiga langkah: pelanggan, layanan, pembayaran. Mode Pelanggan baru adalah state eksplisit, sehingga mengetuk tombol yang sama dua kali tetap menampilkan field pelanggan baru. Mode pelanggan terdaftar memakai CustomerPicker dengan pencarian di server, maksimal lima opsi per halaman, navigasi halaman dan ringkasan pilihan setelah dipilih. Hasil lama disembunyikan ketika query/halaman berubah. Banyaknya pelanggan tidak lagi menentukan panjang seluruh form Kasir.
 
-Touch feedback skala 0.985 selama 110 ms dan kembali 160 ms. Transisi isi layar opacity 170 ms tanpa perubahan layout. Keduanya dinonaktifkan saat Reduce Motion aktif dan listener dibersihkan saat unmount. State form berada pada parent; tidak diberi key yang menyebabkan reset. Scroll kembali ke atas pada pergantian tab/langkah/detail. Tidak ada perubahan API, kalkulasi transaksi, staging atau produksi untuk iterasi UI ini.
+Menu > Pelanggan menyediakan Tambah pelanggan untuk role dengan customers.manage. CustomerForm memuat nama, nomor WhatsApp/telepon, email, alamat dan catatan internal sesuai batas web. Pembuatan pelanggan aktif memakai endpoint existing. Tidak ada checklist WhatsApp pada formulir master pelanggan karena web/API tidak mempunyai pemicu notifikasi untuk pembuatan pelanggan.
 
-TypeScript dan lint lulus setelah penyesuaian stabilitas Animated.Value. Enam tes transport tetap lulus; bundel Android berhasil membawa kedua PNG (sekitar 2.5 MB total aset) dan JS 2.8 MB. Preview komponen React Native Web diperiksa pada 360/393/412; pilihan layanan dan navigasi tab diuji. Perilaku animasi native, keyboard dan font scaling perangkat belum diklaim lulus.
+## Diskon, status, WhatsApp dan invoice
+
+Checkout mendukung diskon nominal atau persen beserta alasan. Estimasi memakai computeOrderTotals yang disalin dari kode canonical; server tetap menetapkan nominal akhir dan validasi kebijakan role. Jenis diskon, nilai dan alasan ikut dikirim, sedangkan subtotal/diskon/total ditampilkan sebelum konfirmasi.
+
+Ubah status memakai dropdown yang dibatasi transisi dan role, field catatan, checklist WhatsApp dan konfirmasi simpan. Status yang mempunyai template perubahan adalah READY, DELIVERING dan COMPLETED; aplikasi menjelaskan bila status terpilih tidak memiliki template. Pengaturan server tetap menentukan apakah pesan diproses.
+
+Checklist WhatsApp terpisah tersedia untuk pesanan baru, konfirmasi uang muka, pembayaran lanjutan, penerbitan/kirim ulang invoice dan perubahan status. Opsi pesanan dan uang muka tidak saling memaksa. Umpan balik membedakan terkirim, simulasi tercatat, antrean, tidak dikirim, gagal dan hasil belum pasti. Aplikasi tidak mengklaim pesan terkirim hanya karena data transaksi tersimpan.
+
+Invoice dapat diekspor sebagai PDF canonical dari endpoint web yang sama. Mobile mengunduh biner dengan sesi autentik, memeriksa tipe/header file, menyimpan di cache privat, lalu membuka share sheet untuk menyimpan atau membagikan PDF. Tidak ada perhitungan ulang invoice di client.
+
+## Verifikasi dan batas bukti
+
+360 tes backend dan 29 mobile lulus; bundel Android berhasil. App aktual dirender dalam fixture React Native Web dengan mock API, bukan layar mockup terpisah. Diuji: Pelanggan baru tetap aktif setelah ketukan kedua; checkout diskon 10% Rp35.000 menjadi Rp31.500 dengan payload notifikasi pesanan false/uang muka true; pilihan status READY; penerbitan invoice dan unduhan PDF mock; serta POST tambah pelanggan dari Menu. Data fixture dan adapter review berada di work/ di luar APK.
+
+Pratinjau browser tidak membuktikan perilaku Android native. Instalasi/update, animasi nyata, tombol back, keyboard, font besar, safe area, cookie sesi, unduhan/share sheet PDF, role lain dan transaksi E2E masih perlu dicoba di perangkat. Backend staging dan tes transaksi HTTP 2.1 lulus; hasil deployment dan APK dicatat pada TEST-REPORT/BUILD-APK. Tidak ada klaim produksi siap.

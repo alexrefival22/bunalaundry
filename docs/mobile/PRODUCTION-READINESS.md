@@ -10,3 +10,7 @@ Temuan audit tambahan: API settings.view mengembalikan field token provider; add
 
 ## Pembaruan 3 November 2026
 APK debug arm64 berhasil dibangun dan signature diverifikasi. Endpoint sesi telah terpasang hanya ke staging; login owner/identity/read orders/logout/revocation teruji melalui HTTP. Belum production-ready karena paritas, transport Android, perangkat, transaksi dan concurrency belum tervalidasi.
+
+## Pembaruan 2.1
+
+APK internal BunaLaundry App 2.1.0/code4 berhasil dibangun dan diverifikasi. Pelanggan, diskon, pembayaran/notifikasi simulasi, status, invoice/PDF diuji melalui HTTP staging. Hanya staging diperbarui, dengan backup source/build dan tanpa migrasi. Pengaturan WhatsApp simulasi staging diaktifkan setelah guard menghentikan QA sebelum transaksi. Uji Android di HP dan temuan/paritas lain tetap belum selesai.
