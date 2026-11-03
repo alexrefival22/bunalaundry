@@ -1,41 +1,37 @@
-# Hasil pengujian — 2 November 2026
+# Hasil pengujian BUNA Android — 3 November 2026
 
-- Backend: 25 suite, 346 tests lulus setelah prisma generate. Percobaan awal gagal 7 suite karena generated client belum tersedia; sesudah generate semua lulus. DATABASE_URL placeholder lokal port 1 digunakan hanya untuk generate, tidak menghubungi database.
-- Mobile transport mocked: 6 tests lulus (capture cookie, 401/session clear, uncertain write fence, success fence clear, URL guard, halaman error HTML hosting).
-- Kesetaraan snapshot bisnis: 3 tests lulus.
-- TypeScript website dan mobile: lulus.
-- Bundel Hermes Android: lulus, Expo Router 1152 modul, 2.5 MB.
-- Expo prebuild Android: lulus. SDK 58, minSdk24, compileSdk37, targetSdk36.
-- APK Gradle: percobaan lokal masih memerlukan pemasangan NDK/build tools. Belum ada APK terverifikasi pada saat laporan ini ditulis.
-- Lint: dependensi telah dipasang; lint selesai tanpa error setelah perbaikan urutan import.
-- npm audit: root 18 temuan (11 moderate, 5 high, 2 critical); mobile akhir 25 moderate (setelah test runner diperbarui; tidak ada high/critical pada audit mobile terakhir). Belum triage menyeluruh; tidak menjalankan upgrade force pada backend.
+## Status saat ini
 
-Belum diuji: login akun valid di staging, expiry/revocation di Android nyata, customer/order/payment/status E2E, duplicate submits lintas perangkat, UI 360/393/412 dp, font besar, keyboard/back/lifecycle, instalasi/update APK, thermal printer, jaringan terputus saat transaksi. Tidak ada perangkat terhubung (adb devices kosong). Tidak ada transaksi atau WhatsApp produksi dilakukan.
+Source UI terbaru: ee67546f938cdb5be29600618efbbce2c7183af5. Aplikasi 0.2.0/code 3. Arah bold yang dipilih pengguna diperhalus dengan ilustrasi laundry lokal dan transisi singkat. Build terbaru: GitHub Actions 41633242963; hasil artefak dicatat setelah verifikasi.
 
-Status acceptance: implementasi sebagian, belum production-ready. Lihat FEATURE-INVENTORY untuk fitur yang belum selesai. Tes mocked tidak membuktikan integrasi produksi.
+## Pemeriksaan yang lulus
 
-Staging dikonfirmasi pengguna: https://staging.bunalaundry.com. Pemeriksaan HTTP tanpa login: beranda 200, /api/orders 401, /api/auth/me 404. Tidak ada request mutasi dilakukan. /auth/me harus dipasang di staging sebelum uji login aplikasi.
+- Website: 26 suite / 349 tests, termasuk tiga pemeriksaan kesetaraan snapshot bisnis mobile; TypeScript lulus.
+- Mobile: enam tes transport mocked, TypeScript, lint dan Expo Doctor 20/20 lulus. Tes meliputi cookie login, 401/session clear, hasil transaksi tidak pasti, fence clear setelah sukses, HTTPS URL guard dan halaman error HTML hosting.
+- Bundel Android UI terbaru berhasil: JS sekitar 2.8 MB dan 28 aset, termasuk dua PNG ilustrasi lokal. Ini belum membuktikan aplikasi berjalan di perangkat.
+- Pratinjau komponen React Native Web pada lebar 360/393/412 tidak menunjukkan overflow horizontal. Pilihan layanan dan navigasi tab berfungsi di pratinjau. Data contoh dan adapter SVG web hanya berada di work/design-review di luar repo/APK.
+- Animasi mengikuti Reduce Motion dan membersihkan listener saat unmount. Form tidak diberi key yang menghapus state. Perilaku native belum diuji di HP.
 
-Build lokal gagal: NDK tidak lengkap; perbaikan ekstraksi terhenti karena disk penuh. Pembersihan folder sementara sudah diizinkan pengguna tetapi tetap ditolak kebijakan alat. Workflow PR menyediakan build Linux tanpa bergantung disk lokal.
+## Staging dan sesi
 
-Validasi lanjutan: Expo Doctor 20/20 lulus setelah konfigurasi splash dipindahkan ke plugin SDK 58. Mobile TypeScript, lint, 6 tests pada Vitest 5.0.5 lulus. CI percobaan pertama gagal paket SDK tools yang sudah dihentikan; kedua gagal karena dependensi test sebelumnya hanya tersedia di root. Keduanya sudah diperbaiki; run berikutnya sedang berjalan.
+Pengguna mengonfirmasi database staging terpisah dan WhatsApp simulasi. Konfigurasi server menunjukkan identitas database berbeda dari produksi; credential tidak ditampilkan.
 
-Pemeriksaan akhir website: 26 suite / 349 tests lulus dan TypeScript lulus. Pengguna mengonfirmasi staging memakai database terpisah serta WhatsApp simulasi; akun/hosting belum diakses.
+Endpoint /api/auth/me dipasang di staging. Backup: /home/bunalaun/buna-staging-backups/mobile-session-2026-11-03T11-33-12-527Z. Build website staging lulus; hanya staging direstart. Tidak ada migrasi, reset atau seed.
 
-NDK lokal akhirnya dilengkapi (5.572 file), Android Build Tools 37 terpasang, bundel dan 28 aset masuk proses build. Build Windows arm64 kemudian gagal setelah 303 task pada Ninja/CMake: path objek native react-native-worklets dan react-native-screens terlalu panjang di workspace ini. Gunakan checkout berpath pendek atau workflow Linux; jangan mengubah kebijakan keamanan/registry Windows untuk mengatasinya.
+Uji HTTP Node dari server: identity tanpa login 401; login owner 200; identity setelah login 200 (OWNER, 30 permissions); baca orders 200; logout 200; cookie dicabut 401. Ini belum membuktikan cookie Android native. Beranda produksi dan staging tetap 200. Tidak ada transaksi atau WhatsApp produksi.
 
-Pencarian akses hosting terbatas: konfigurasi SSH ditemukan tetapi autentikasi kunci ditolak. Tidak ditemukan sesi staging yang cocok di WinSCP/FileZilla. Alat kontrol browser/aplikasi gagal inisialisasi. Tidak ada kredensial yang dibaca/dipublikasikan atau perubahan staging yang dijalankan.
+## Artefak sebelumnya
 
-3 November 2026: build Linux awal berstatus cancelled tanpa artefak. Workflow baru membatasi internal APK ke arm64-v8a dengan dua worker dan masih berjalan saat checkpoint ini. Percobaan Windows lewat drive sementara melewati prebuild, tetapi gagal codegen karena referensi M: dan C: bercampur; drive sementara sudah dilepas. Tidak ada APK yang berhasil diverifikasi.
+APK 0.1.0/code 1 dari run 41625098312 terverifikasi: package com.bunalaundry.operasional, minSdk24, targetSdk36, arm64-v8a, signature Android Debug, JS dan alamat staging tertanam. SHA256 448BBC12742027DC956E96473D6D5E996EA288B30ECEE50516ADCFEE45817B94. APK tersebut mendahului redesign terbaru.
 
-## Hasil aktual 3 November 2026 � SSH, staging dan APK
+## Belum diuji
 
-- SSH bunalaun pada host yang diberikan pengguna berhasil menggunakan key yang telah diotorisasi pengguna.
-- Konfigurasi selector diverifikasi: domain staging.bunalaundry.com dan identitas database berbeda dari aplikasi produksi. Nilai credential tidak ditampilkan.
-- Endpoint src/app/api/auth/me/route.ts yang diunggah pengguna cocok dengan source branch.
-- Backup hasil build lama: /home/bunalaun/buna-staging-backups/mobile-session-2026-11-03T11-33-12-527Z. Build npm run build lulus (Prisma generate + Next build), aset static/public disalin, lalu hanya restart staging melalui tmp/restart.txt. Tidak menjalankan migrasi/reset/seed.
-- Uji HTTP dari server: unauthenticated identity 401; owner login 200; authenticated identity 200 dengan role OWNER dan 30 permissions; order read 200; logout 200; revoked session 401. Password, token dan data pesanan tidak dicetak. Uji ini memakai HTTP Node, belum membuktikan transport cookie di Android.
-- GitHub Actions run 41625098312 sukses, source aplikasi commit b961aa8051fe66e37542fdf9da3a226b458174c4. Artifact 13225717721.
-- APK: BUNA-Laundry-0.1.0-staging-arm64-debug.apk; package com.bunalaundry.operasional; version 0.1.0/code 1; minSdk 24, targetSdk 36; ABI arm64-v8a. Bundel 2.068.504 byte tertanam dan mengandung alamat staging. apksigner verify sukses, sertifikat CN=Android Debug.
-- SHA256 APK: 448BBC12742027DC956E96473D6D5E996EA288B30ECEE50516ADCFEE45817B94.
-- Belum diuji: instalasi dan UI pada HP, cookie native Android, semua role non-owner, transaksi/payment E2E, race condition dan semua paritas P1. APK ini internal debug, bukan rilis produksi.
+Instalasi/pembaruan dan UI di HP, cookie native, sesi expiry/revocation native, semua role non-owner, font besar/keyboard/back/lifecycle, customer/order/payment/status E2E, transaksi terputus dan duplicate submit lintas perangkat, thermal printer serta seluruh paritas P1 pada FEATURE-INVENTORY. Tidak ada perangkat Android terhubung saat pemeriksaan.
+
+Audit dependensi terakhir: root 18 (11 moderate, 5 high, 2 critical), mobile 25 moderate; belum triage menyeluruh. Temuan backend settings/provider credential exposure dan perlombaan pembayaran lintas perangkat masih dicatat pada audit; belum diperbaiki oleh iterasi visual.
+
+Status acceptance: implementasi sebagian untuk pengujian internal staging, belum rilis produksi. Tes mocked dan pratinjau web tidak menggantikan pengujian perangkat.
+
+## Catatan build
+
+Build Windows gagal pada Ninja/CMake karena path panjang, kemudian referensi drive sementara bercampur. Drive sementara sudah dilepas. Workflow Linux menjadi jalur APK; masalah paket Android tools lama dan dependensi test CI sudah diperbaiki. APK versi pertama sukses melalui jalur ini.
