@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { exportInvoicePdf, invoiceFileName } from "./invoice-export";
+import { exportInvoicePdf, invoiceFileName, printInvoicePdf } from "./invoice-export";
 import { onExpired } from "./api";
 
 const mocks = vi.hoisted(() => ({
@@ -8,9 +8,11 @@ const mocks = vi.hoisted(() => ({
   available: vi.fn(),
   create: vi.fn(),
   write: vi.fn(),
+  print: vi.fn(),
   store: new Map<string, string>(),
 }));
 vi.mock("expo/fetch", () => ({ fetch: mocks.fetch }));
+vi.mock("expo-print", () => ({ printAsync: mocks.print }));
 vi.mock("expo-sharing", () => ({
   isAvailableAsync: mocks.available,
   shareAsync: mocks.share,
@@ -41,6 +43,12 @@ beforeEach(() => {
 });
 
 describe("canonical invoice PDF export", () => {
+  it("opens Android printing with the authenticated local PDF, never a private remote URL", async()=>{
+    mocks.fetch.mockResolvedValue(new Response("%PDF-1.7\ncanonical",{headers:{"Content-Type":"application/pdf"}}));
+    await printInvoicePdf("invoice_123","INV123");
+    expect(mocks.print).toHaveBeenCalledWith({uri:expect.stringMatching(/^file:\/\/\/private\/cache\/buna-\d+-INV123.pdf$/)});
+    expect(mocks.share).not.toHaveBeenCalled();
+  });
   it("shares the unchanged server PDF, with cookie only to the API and redirects disabled", async () => {
     const pdf = "%PDF-1.7\nserver snapshot and live balance\n%%EOF";
     mocks.fetch.mockResolvedValue(

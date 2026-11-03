@@ -50,12 +50,12 @@ export function Dropdown({ label, value, options, onChange, disabled = false, pl
 }
 
 const s = StyleSheet.create({
-  label: { fontSize: 14, color: c.text, fontWeight: "600" },
+  label: { fontSize: 13, color: c.text, fontWeight: "600" },
   checkRow: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8 },
-  checkLabel: { flex: 1, color: c.text, fontSize: 14, lineHeight: 20 },
+  checkLabel: { flex: 1, color: c.text, fontSize: 13, lineHeight: 20 },
   box: { width: 22, height: 22, borderWidth: 1.5, borderColor: c.muted, borderRadius: 6, alignItems: "center", justifyContent: "center" },
   select: { minHeight: 48, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderColor: c.border, borderRadius: 12, flexDirection: "row", alignItems: "center", backgroundColor: "#F7F9FB", gap: 10 },
-  value: { color: c.text, fontSize: 15, lineHeight: 22 },
+  value: { color: c.text, fontSize: 14, lineHeight: 20 },
   scrim: { flex: 1, backgroundColor: "#111D3466", justifyContent: "center", padding: 22 },
   sheet: { backgroundColor: "white", borderRadius: 18, padding: 16, maxHeight: "85%" },
   heading: { fontSize: 19, color: c.text, fontWeight: "700", marginBottom: 12 },

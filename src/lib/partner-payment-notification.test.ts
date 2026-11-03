@@ -1,0 +1,48 @@
+import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
+const mocks=vi.hoisted(()=>({settings:vi.fn(),audit:vi.fn(),number:vi.fn(),transaction:vi.fn(),invoice:vi.fn(),invoiceUpdate:vi.fn(),orderUpdate:vi.fn(),payment:vi.fn(),enqueue:vi.fn(),notificationFind:vi.fn(),notificationCreate:vi.fn(),notificationUpdate:vi.fn()}));
+vi.mock("./db",()=>({prisma:{$transaction:mocks.transaction,partnerInvoice:{findUnique:mocks.invoice},notificationLog:{findUnique:mocks.notificationFind,create:mocks.notificationCreate,update:mocks.notificationUpdate}}}));
+vi.mock("./settings",()=>({getSettings:mocks.settings}));
+vi.mock("./audit",()=>({writeAudit:mocks.audit}));
+vi.mock("./numbering",()=>({nextDocNumber:mocks.number}));
+vi.mock("./whatsapp-outbox",()=>({enqueueGateway:mocks.enqueue}));
+import {recordPartnerInvoicePayment} from "./partner-invoices";
+import {sendPartnerInvoiceNotification} from "./whatsapp";
+import {partnerPaymentSchema} from "./validation";
+import type {SessionUser} from "./auth";
+const actor={id:"owner",name:"Test",role:"OWNER"} as SessionUser;
+const tx={partnerInvoice:{findUnique:mocks.invoice,update:mocks.invoiceUpdate},order:{update:mocks.orderUpdate},payment:{create:mocks.payment}};
+let invoice:any,settings:any,committed:boolean,records:any[];
+beforeEach(()=>{
+  vi.clearAllMocks();committed=false;records=[];
+  invoice={id:"invoice-1",invoiceNo:"INV-1",total:100000,paidAmount:0,status:"UNPAID",partnerId:"partner-1",partner:{name:"Hotel QA",phone:"081234567890"},periodStart:new Date("2026-11-01"),periodEnd:new Date("2026-11-30"),dueAt:new Date("2026-12-07"),_count:{orders:2},orders:[{order:{id:"order-a",orderNo:"A",total:30000,paidAmount:0,dueAmount:30000}},{order:{id:"order-b",orderNo:"B",total:70000,paidAmount:0,dueAmount:70000}}]};
+  settings={orderPrefix:"ORD",invoicePrefix:"INV",whatsappProvider:"gateway",whatsappEnabled:true,whatsappSimulate:true,businessName:"Buna QA",paymentInfo:"Test",templates:{PARTNER_PAYMENT_RECEIVED:"{partner}|{invoice_no}|{receipt_no}|{receipt_nos}|{payment_amount}|{payment_method}|{due_amount}|{payment_status}",PARTNER_INVOICE:"Invoice {invoice_no}"}};
+  mocks.settings.mockImplementation(async()=>settings);mocks.audit.mockResolvedValue(undefined);
+  mocks.invoice.mockImplementation(async()=>invoice);
+  mocks.invoiceUpdate.mockImplementation(async({data}:any)=>Object.assign(invoice,data));
+  mocks.orderUpdate.mockImplementation(async({where,data}:any)=>Object.assign(invoice.orders.find((row:any)=>row.order.id===where.id).order,data));
+  mocks.payment.mockImplementation(async({data}:any)=>{records.push(data);return {id:data.receiptNo,...data};});
+  let sequence=0;mocks.number.mockImplementation(async()=>`RCPT-${++sequence}`);
+  mocks.transaction.mockImplementation(async(fn:(client:typeof tx)=>Promise<unknown>)=>{const original=structuredClone(invoice),length=records.length;try{const result=await fn(tx);committed=true;return result;}catch(error){invoice=original;records.splice(length);throw error;}});
+  mocks.enqueue.mockResolvedValue({id:"log",status:"QUEUED"});mocks.notificationFind.mockResolvedValue(null);mocks.notificationCreate.mockResolvedValue({id:"log"});mocks.notificationUpdate.mockResolvedValue({id:"log"});
+  vi.stubGlobal("fetch",vi.fn(()=>{throw new Error("Unexpected network in test");}));
+});
+afterEach(()=>vi.unstubAllGlobals());
+describe("partner payment notification contract",()=>{
+  it("keeps existing callers opt-out by default",()=>{expect(partnerPaymentSchema.parse({amount:5000,method:"CASH"}).sendNotification).toBe(false);});
+  it("does not create a notification for unchecked payments",async()=>{const result=await recordPartnerInvoicePayment("invoice-1",{amount:50000,method:"CASH",reference:null,note:null,sendNotification:false},actor);expect(result.notification).toBeNull();expect(result.paidAmount).toBe(50000);expect(mocks.enqueue).not.toHaveBeenCalled();expect(fetch).not.toHaveBeenCalled();});
+  it("sends one batch receipt inside the transaction and uses distinct first receipts for later installments",async()=>{
+    mocks.enqueue.mockImplementation(async(params:any)=>{expect(committed).toBe(false);expect(params.tx).toBe(tx);expect(params.message).not.toMatch(/\{\w+\}/);return {id:params.dedupeKey,status:"QUEUED"};});
+    const first=await recordPartnerInvoicePayment("invoice-1",{amount:50000,method:"CASH",reference:null,note:null,sendNotification:true},actor);
+    expect(first.receiptNos).toEqual(["RCPT-1","RCPT-2"]);expect(first.paidAmount).toBe(50000);expect(records.map(r=>r.amount)).toEqual([30000,20000]);
+    committed=false;const second=await recordPartnerInvoicePayment("invoice-1",{amount:10000,method:"CASH",reference:null,note:null,sendNotification:true},actor);
+    expect(second.receiptNo).toBe("RCPT-3");expect(second.paidAmount).toBe(60000);
+    const calls=mocks.enqueue.mock.calls.map(([params])=>params);
+    expect(calls.map(p=>p.dedupeKey)).toEqual(["partner-invoice:invoice-1:PARTNER_PAYMENT_RECEIVED:RCPT-1","partner-invoice:invoice-1:PARTNER_PAYMENT_RECEIVED:RCPT-3"]);
+    expect(calls[0].message).toContain("RCPT-1, RCPT-2");expect(calls[0].event).toBe("PARTNER_PAYMENT_RECEIVED");expect(fetch).not.toHaveBeenCalled();
+  });
+  it("rolls back payment allocation if gateway outbox persistence fails",async()=>{mocks.enqueue.mockRejectedValueOnce(new Error("outbox unavailable"));await expect(recordPartnerInvoicePayment("invoice-1",{amount:50000,method:"CASH",reference:null,note:null,sendNotification:true},actor)).rejects.toThrow("outbox unavailable");expect(committed).toBe(false);expect(invoice.paidAmount).toBe(0);expect(records).toHaveLength(0);});
+  it("keeps committed payment successful when non-gateway notification fails",async()=>{settings.whatsappProvider="meta";mocks.notificationFind.mockImplementation(async()=>{expect(committed).toBe(true);throw new Error("log unavailable");});const result=await recordPartnerInvoicePayment("invoice-1",{amount:10000,method:"CASH",reference:null,note:null,sendNotification:true},actor);expect(result.paidAmount).toBe(10000);expect(result.notification?.status).toBe("FAILED");expect(result.notification?.error).not.toContain("log unavailable");expect(fetch).not.toHaveBeenCalled();});
+  it("respects global notification disable",async()=>{settings.whatsappEnabled=false;const result=await recordPartnerInvoicePayment("invoice-1",{amount:10000,method:"CASH",reference:null,note:null,sendNotification:true},actor);expect(result.notification?.status).toBe("SKIPPED");expect(mocks.enqueue).not.toHaveBeenCalled();});
+  it("records simulated non-gateway receipt without any provider request",async()=>{settings.whatsappProvider="meta";const result=await recordPartnerInvoicePayment("invoice-1",{amount:10000,method:"CASH",reference:null,note:null,sendNotification:true},actor);expect(result.notification?.status).toBe("SIMULATED");expect(mocks.notificationCreate.mock.calls[0][0].data.event).toBe("PARTNER_PAYMENT_RECEIVED");expect(fetch).not.toHaveBeenCalled();});
+  it("rejects a receipt-less helper invocation to avoid invoice-wide deduplication",async()=>{const result=await sendPartnerInvoiceNotification({invoiceId:"invoice-1",payment:{receiptNo:"",amount:1000,method:"CASH"},settings});expect(result.status).toBe("SKIPPED");expect(mocks.enqueue).not.toHaveBeenCalled();});
+});

@@ -102,6 +102,7 @@ let writing = false;
 export async function writeOnce<T = any>(
   path: string,
   body: unknown,
+  method: "POST" | "PATCH" = "POST",
 ): Promise<T> {
   if (writing) throw new Error("Penyimpanan masih berjalan.");
   writing = true;
@@ -116,7 +117,7 @@ export async function writeOnce<T = any>(
     );
     let result: T;
     try {
-      result = await request<T>(path, "POST", body);
+      result = await request<T>(path, method, body);
     } catch (e) {
       // A structured client rejection is definitive. Timeouts, hosting HTML and
       // server failures remain fenced because they may follow a committed write.

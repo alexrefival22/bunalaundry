@@ -1,7 +1,8 @@
 import { Touch } from "./Touch";
 import { MenuArt, HeroArt } from "./Artwork";
 import React from "react";
-import { View, Text, StyleSheet, TextInput } from "react-native";
+import { View, Text, StyleSheet, TextInput, Image, type ImageSourcePropType } from "react-native";
+import brandLogo from "../../assets/brand/android-512.png";
 import Svg, { Path, Circle, Rect } from "react-native-svg";
 import { colors as c, money } from "../theme";
 import { ORDER_STATUS_LABELS, PAYMENT_STATUS_LABELS } from "../domain";
@@ -106,7 +107,7 @@ export function QuantityInput({
             style={{
               flex: 1,
               minHeight: 48,
-              fontSize: 30,
+              fontSize: 26,
               fontWeight: "600",
               color: c.text,
               padding: 0,
@@ -126,15 +127,8 @@ export function QuantityInput({
 export function Brand() {
   return (
     <View style={u.brand}>
-      <View style={u.mark}>
-        <Icon name="washer" color="white" size={27} />
-      </View>
-      <View>
-        <Text style={u.wordmark}>
-          BUNA<Text style={{ fontWeight: "400" }}> laundry</Text>
-        </Text>
-        <Text style={u.subtle}>Rapi setiap hari.</Text>
-      </View>
+      <Image accessible={false} source={typeof brandLogo === "string" ? {uri: brandLogo} : brandLogo as ImageSourcePropType} resizeMode="contain" style={{width:36,height:36}} />
+      <Text style={u.wordmark}>BunaLaundry App</Text>
     </View>
   );
 }
@@ -208,7 +202,7 @@ export function ChoiceRow({
         {["washer", "wallet", "users"].includes(icon) ? (
           <MenuArt
             index={icon === "washer" ? 0 : icon === "wallet" ? 4 : 1}
-            size={34}
+            size={28}
           />
         ) : (
           <Icon name={icon} color={selected ? c.primary : c.muted} />
@@ -507,7 +501,7 @@ export function Home({
                   color: i === 2 ? c.primary : c.text,
                 }}
               >
-                {value === undefined ? "�" : String(value).padStart(2, "0")}
+                {value === undefined ? "—" : String(value).padStart(2, "0")}
               </Text>
               <Text style={{ fontSize: 14, color: c.muted }}>{label}</Text>
             </Touch>
@@ -577,7 +571,7 @@ export function MenuRow({
           <Icon name={icon} color={c.primary} />
         </View>
       ) : (
-        <MenuArt index={artIndex} size={48} />
+        <MenuArt index={artIndex} size={36} />
       )}
 
       <Text style={[u.choiceTitle, { flex: 1 }]}>{title}</Text>
@@ -632,7 +626,7 @@ export function BottomBar({
   );
 }
 const baseStyles = StyleSheet.create({
-  brand: { flexDirection: "row", alignItems: "center", gap: 10 },
+  brand: { flexDirection: "row", alignItems: "center", gap: 7, flexShrink: 1 },
   mark: {
     width: 45,
     height: 45,
@@ -642,12 +636,12 @@ const baseStyles = StyleSheet.create({
     justifyContent: "center",
   },
   wordmark: {
-    fontSize: 20,
-    fontWeight: "800",
+    fontSize: 16,
+    fontWeight: "700",
     color: c.text,
     letterSpacing: -0.6,
   },
-  subtle: { fontSize: 14, lineHeight: 21, color: c.muted },
+  subtle: { fontSize: 12, lineHeight: 18, color: c.muted },
   between: {
     flexDirection: "row",
     alignItems: "center",
@@ -664,7 +658,7 @@ const baseStyles = StyleSheet.create({
     flexWrap: "wrap",
   },
   textAction: { minHeight: 48, justifyContent: "center" },
-  link: { fontSize: 15, fontWeight: "600", color: c.primary },
+  link: { fontSize: 13, fontWeight: "600", color: c.primary },
   orderNumber: {
     fontSize: 13,
     fontWeight: "600",
@@ -683,28 +677,28 @@ const baseStyles = StyleSheet.create({
   choice: {
     flexDirection: "row",
     alignItems: "center",
-    padding: 10,
-    borderRadius: 12,
+    padding: 8,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: c.border,
     backgroundColor: "white",
     gap: 10,
-    minHeight: 58,
+    minHeight: 50,
     marginBottom: 4,
   },
   choiceIcon: {
-    width: 34,
-    height: 34,
+    width: 28,
+    height: 28,
     borderRadius: 10,
     backgroundColor: c.light,
     alignItems: "center",
     justifyContent: "center",
   },
   choiceTitle: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: "600",
     color: c.text,
-    lineHeight: 21,
+    lineHeight: 19,
   },
   radio: {
     width: 22,
@@ -718,7 +712,7 @@ const baseStyles = StyleSheet.create({
   chip: {
     minHeight: 48,
     borderRadius: 18,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     justifyContent: "center",
     backgroundColor: "white",
     borderWidth: 1,
@@ -726,7 +720,7 @@ const baseStyles = StyleSheet.create({
     marginRight: 8,
   },
   chipSelected: { backgroundColor: c.text, borderColor: c.text },
-  chipText: { fontSize: 15, fontWeight: "600", color: c.muted },
+  chipText: { fontSize: 13, fontWeight: "600", color: c.muted },
   steps: { flexDirection: "row", paddingVertical: 8 },
   step: { flex: 1, alignItems: "center", gap: 6 },
   stepLine: {
@@ -769,11 +763,11 @@ const u = StyleSheet.create({
     backgroundColor: "transparent",
     borderBottomWidth: 1,
     borderColor: c.border,
-    paddingVertical: 14,
-    gap: 8,
+    paddingVertical: 10,
+    gap: 5,
   },
   customer: {
-    fontSize: 21,
+    fontSize: 16,
     fontWeight: "700",
     color: c.text,
     letterSpacing: -0.8,
@@ -784,7 +778,7 @@ const u = StyleSheet.create({
     alignItems: "center",
     paddingTop: 3,
   },
-  amount: { fontSize: 18, fontWeight: "700", color: c.text, marginBottom: 3 },
+  amount: { fontSize: 15, fontWeight: "700", color: c.text, marginBottom: 3 },
   openOrder: {
     width: 38,
     height: 38,
@@ -795,8 +789,8 @@ const u = StyleSheet.create({
     borderColor: c.border,
   },
   sectionTitle: {
-    fontSize: 21,
-    fontWeight: "800",
+    fontSize: 18,
+    fontWeight: "700",
     letterSpacing: -0.8,
     color: c.text,
   },
@@ -812,9 +806,9 @@ const u = StyleSheet.create({
   menuRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    paddingVertical: 8,
-    minHeight: 64,
+    gap: 9,
+    paddingVertical: 6,
+    minHeight: 52,
     borderBottomWidth: 1,
     borderColor: c.border,
   },

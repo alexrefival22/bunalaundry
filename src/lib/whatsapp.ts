@@ -4,7 +4,7 @@ import { enqueueGateway } from "./whatsapp-outbox";
 import { prisma } from "./db";
 import { getSettings, type AppSettings } from "./settings";
 import { formatDate, formatDateTime, formatIDR } from "./format";
-import { PAYMENT_STATUS_LABELS, paymentMethodLabel, type NotificationEvent, type PaymentStatus } from "./constants";
+import { PAYMENT_STATUS_LABELS, PARTNER_INVOICE_STATUS_LABELS, paymentMethodLabel, type NotificationEvent, type PaymentStatus } from "./constants";
 import { publicInvoiceUrl, publicTrackUrl } from "./signed-link";
 
 /**
@@ -392,6 +392,7 @@ export type PartnerInvoiceNotificationInput = {
   userId?: string | null;
   force?: boolean;
   settings?: AppSettings;
+  payment?: { receiptNo: string; receiptNos?: string[]; amount: number; method: string };
 };
 
 /**
@@ -403,6 +404,9 @@ export type PartnerInvoiceNotificationInput = {
 export async function sendPartnerInvoiceNotification(
   input: PartnerInvoiceNotificationInput,
 ): Promise<SendResult> {
+  if (input.payment && !input.payment.receiptNo.trim()) {
+    return { id: null, status: "SKIPPED", error: "Referensi pembayaran wajib tersedia untuk notifikasi invoice partner." };
+  }
   const settings = input.settings ?? (await getSettings());
   if (!settings.whatsappEnabled) {
     return { id: null, status: "SKIPPED", error: "Notifikasi WhatsApp dinonaktifkan di Pengaturan." };
@@ -426,16 +430,22 @@ export async function sendPartnerInvoiceNotification(
     due_date: formatDate(invoice.dueAt),
     payment_info: settings.paymentInfo,
     business: settings.businessName,
+    receipt_no: input.payment?.receiptNo ?? "",
+    receipt_nos: input.payment?.receiptNos?.join(", ") ?? input.payment?.receiptNo ?? "",
+    payment_amount: input.payment ? formatIDR(input.payment.amount) : "",
+    payment_method: input.payment ? paymentMethodLabel(input.payment.method) : "",
+    due_amount: formatIDR(Math.max(0, invoice.total - invoice.paidAmount)),
+    payment_status: PARTNER_INVOICE_STATUS_LABELS[invoice.status as keyof typeof PARTNER_INVOICE_STATUS_LABELS] ?? invoice.status,
   };
 
   return sendWhatsapp({
     tx: input.tx,
     to: invoice.partner.phone,
-    message: renderTemplate(settings.templates.PARTNER_INVOICE, vars).trim(),
-    event: "PARTNER_INVOICE",
+    message: renderTemplate(settings.templates[input.payment ? "PARTNER_PAYMENT_RECEIVED" : "PARTNER_INVOICE"], vars).trim(),
+    event: input.payment ? "PARTNER_PAYMENT_RECEIVED" : "PARTNER_INVOICE",
     partnerId: invoice.partnerId,
     userId: input.userId ?? null,
-    dedupeKey: `partner-invoice:${invoice.id}`,
+    dedupeKey: input.payment ? `partner-invoice:${invoice.id}:PARTNER_PAYMENT_RECEIVED:${input.payment.receiptNo}` : `partner-invoice:${invoice.id}`,
     force: input.force,
     settings,
   });

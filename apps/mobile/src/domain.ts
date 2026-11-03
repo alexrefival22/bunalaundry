@@ -327,6 +327,7 @@ export const NOTIFICATION_EVENTS = [
   "PAYMENT_RECEIVED",
   "INVOICE",
   "PARTNER_INVOICE",
+  "PARTNER_PAYMENT_RECEIVED",
 ] as const;
 export type NotificationEvent = (typeof NOTIFICATION_EVENTS)[number];
 
@@ -339,6 +340,7 @@ export const NOTIFICATION_EVENT_LABELS: Record<NotificationEvent, string> = {
   PAYMENT_RECEIVED: "Pembayaran diterima",
   INVOICE: "Kirim invoice",
   PARTNER_INVOICE: "Invoice partner terbit",
+  PARTNER_PAYMENT_RECEIVED: "Pembayaran invoice partner diterima",
 };
 
 // ---------------------------------------------------------------- partner ops

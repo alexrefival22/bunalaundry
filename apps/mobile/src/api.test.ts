@@ -15,6 +15,13 @@ beforeEach(() => {
   vi.unstubAllGlobals();
 });
 describe("mobile transport", () => {
+  it("uses the same durable financial fence for order edits",async()=>{
+    const fetcher=vi.fn().mockResolvedValue(new Response(JSON.stringify({data:{id:"o1"}})));
+    vi.stubGlobal("fetch",fetcher);
+    await writeOnce("/api/orders/o1",{notes:"edited"},"PATCH");
+    expect(fetcher.mock.calls[0][1].method).toBe("PATCH");
+    expect(store.has("pending-write")).toBe(false);
+  });
   it("handles a hosting HTML error without exposing parser errors", async () => {
     store.set("session", "old");
     const expired = vi.fn();

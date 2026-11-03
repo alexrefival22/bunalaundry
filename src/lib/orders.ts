@@ -160,6 +160,7 @@ function priceOrder(params: {
       quantity: item.quantity,
       unitPrice: item.unitPrice,
       discount: item.discount,
+      weightKg: item.weightKg,
       note: item.note,
       treatments: item.treatments.map((treatment) => ({
         treatmentId: treatment.treatmentId ?? null,

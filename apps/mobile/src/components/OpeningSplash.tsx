@@ -133,7 +133,7 @@ export function OpeningSplash() {
           <Text style={styles.laundry}>L A U N D R Y</Text>
         </Animated.View>
       </View>
-      <Text style={[styles.version, { bottom: insets.bottom + 25 }]}>BunaLaundry App · 2.1</Text>
+      <Text style={[styles.version, { bottom: insets.bottom + 25 }]}>BunaLaundry App · 2.2</Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Lewati pembuka"

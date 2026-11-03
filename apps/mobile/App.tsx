@@ -2,15 +2,21 @@ import { Touch, SoftScene } from "./src/components/Touch";
 import { menuArtIndex } from "./src/components/Artwork";
 import { OpeningSplash } from "./src/components/OpeningSplash";
 import { CustomerPicker, type CustomerMode } from "./src/components/CustomerPicker";
-import { CustomerForm } from "./src/components/CustomerForm";
+import { ManagementScreen } from "./src/screens/ManagementScreen";
+import { PartnerOperations, type IntakeOrderPrefill } from "./src/screens/PartnerOperations";
+import { PartnerInvoicesScreen } from "./src/screens/PartnerInvoicesScreen";
+import {OrderEditor} from "./src/screens/OrderEditor";
+import { RevenueDashboard } from "./src/components/RevenueDashboard";
+import { RecordPicker } from "./src/components/RecordPicker";
+import {intakeCheckoutLine} from "./src/intake-checkout";
+import {formatDateTime} from "./src/format";
 import { Dropdown, NotificationToggle } from "./src/components/FormControls";
-import { exportInvoicePdf } from "./src/invoice-export";
+import { exportInvoicePdf, printInvoicePdf } from "./src/invoice-export";
 import { checkoutDiscount, notificationFeedback } from "./src/checkout";
 import {
   Brand,
   QuantityInput,
   Icon,
-  Home,
   BottomBar,
   ChoiceRow,
   Chip,
@@ -111,6 +117,9 @@ type Line = {
   unitPrice: number;
   quantity: number;
   treatments: never[];
+  categoryId?: string | null;
+  weightKg?: number | null;
+  note?: string;
 };
 function Main() {
   const [user, setUser] = useState<User | null>(null),
@@ -130,13 +139,11 @@ function Main() {
     [pages, setPages] = useState(1),
     [q, setQ] = useState(""),
     [filter, setFilter] = useState(""),
-    [summary, setSummary] = useState<any>(null),
     [detail, setDetail] = useState<any>(null);
   const [step, setStep] = useState(1),
     [customer, setCustomer] = useState<any>(null),
     [name, setName] = useState(""),
     [phone, setPhone] = useState(""),
-    [services, setServices] = useState<Service[]>([]),
     [selected, setSelected] = useState<Service | null>(null),
     [qty, setQty] = useState(""),
     [lines, setLines] = useState<Line[]>([]),
@@ -144,7 +151,13 @@ function Main() {
     [paid, setPaid] = useState("0"),
     [method, setMethod] = useState("CASH");
   const [customerMode, setCustomerMode] = useState<CustomerMode>("existing");
-  const [addingCustomer, setAddingCustomer] = useState(false);
+  const [payFull, setPayFull] = useState(false);
+  const [orderType,setOrderType] = useState("RETAIL");
+  const [partner,setPartner] = useState<any>(null);
+  const [intake,setIntake] = useState<IntakeOrderPrefill|null>(null);
+  const [catalog,setCatalog] = useState<any>(null);
+  const [editingOrder,setEditingOrder] = useState(false);
+  const [cancelReason,setCancelReason] = useState("");
   const [discountType, setDiscountType] = useState("");
   const [discountValue, setDiscountValue] = useState("0");
   const [discountReason, setDiscountReason] = useState("");
@@ -161,8 +174,9 @@ function Main() {
     setSelected(null); setQty(""); setDiscountType(""); setDiscountValue("0");
     setDiscountReason(""); setNotifyOrder(true); setNotifyAdvance(true);
     setNotifyInvoice(true); setNotifyPayment(true); setNotifyStatus(true);
-    setNextStatus(""); setStatusNote(""); setAddingCustomer(false);
-    setServices([]); setQ(""); setPage(1);
+    setNextStatus(""); setStatusNote(""); setPayFull(false);
+    setOrderType("RETAIL");setPartner(null);setIntake(null);setCatalog(null);setEditingOrder(false);setCancelReason("");
+    setQ(""); setPage(1);
   }
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   useEffect(() => {
@@ -227,8 +241,9 @@ function Main() {
     });
     return () => sub.remove();
   }, [detail, tab, step]);
+  const managed = ["/api/customers","/api/services","/api/treatments","/api/partners","/api/expenses","/api/targets","/api/users","/api/partner-ops","/api/partner-invoices"].includes(menu);
   const endpoint =
-    tab === "Kasir"
+    tab === "Kasir" || tab === "Beranda" || (tab === "Menu" && managed)
       ? ""
       : tab === "Beranda" || tab === "Pesanan"
         ? "/api/orders"
@@ -239,12 +254,11 @@ function Main() {
     try {
       setError("");
       const data = await request(
-        `${endpoint}?page=${page}&pageSize=20&q=${encodeURIComponent(q)}${endpoint === "/api/orders" ? `&summary=1&status=${filter}` : ""}`,
+        `${endpoint}?page=${page}&pageSize=10&q=${encodeURIComponent(q)}${endpoint === "/api/orders" ? `&status=${filter}` : ""}`,
       );
       if (id !== generation.current) return;
       setRows(data.rows || (Array.isArray(data) ? data : []));
-      setPages(data.pageCount || Math.max(1, Math.ceil((data.total || 0) / (data.pageSize || 20))));
-      if (data.summary) setSummary(data.summary);
+      setPages(data.pageCount || Math.max(1, Math.ceil((data.total || 0) / (data.pageSize || 10))));
     } catch (e) {
       if (id === generation.current) setError((e as Error).message);
     }
@@ -267,14 +281,16 @@ function Main() {
     });
     return () => sub.remove();
   }, [user, endpoint, page, q, filter]);
-  const basePreview = computeOrderTotals({ items: lines });
+  const basePreview = computeOrderTotals({ items: lines, ...catalog?.defaults });
   const discount = checkoutDiscount(discountType, discountValue, discountReason, basePreview.subtotal);
-  const preview = computeOrderTotals({ items: lines, discount: discount.value });
+  const preview = computeOrderTotals({ items: lines, ...catalog?.defaults, discount: discount.value });
+  const enteredPayment = payFull ? Number(detail ? detail.dueAmount : preview.total) : Number(paid);
   const allowedStatuses = detail && user ? ORDER_STATUSES.filter(st => st !== "CANCELLED" && canTransition(detail.status, st, user.role)) : [];
   async function openOrder(id: string) {
     await act(async () => {
       setDetail(await request("/api/orders/" + id));
       setPaid("0");
+      setPayFull(false);setEditingOrder(false);setCancelReason("");
       setNextStatus("");
       setStatusNote("");
     });
@@ -286,29 +302,49 @@ function Main() {
     setQ("");
     setPage(1);
     setFilter("");
-    setAddingCustomer(false);
-    if (t === "Kasir" && can(user?.role, "orders.create"))
-      void act(async () => {
-        const data = await request("/api/services?status=active&pageSize=100");
-        setServices(data.rows);
-      });
+    setNextStatus("");setStatusNote("");setPayFull(false);
+    setEditingOrder(false);setCancelReason("");
+    if(t === "Kasir")setCatalog(null);
+  }
+  useEffect(()=>{
+    if(!user || tab!=="Kasir" || catalog || !can(user.role,"orders.create"))return;
+    let active=true;
+    void request(`/api/mobile/catalog${orderType === "PARTNER" && partner ? `?partnerId=${partner.id}` : ""}`).then(data=>{if(active)setCatalog(data);}).catch(e=>{if(active)setError(e.message);});
+    return ()=>{active=false;};
+  },[user,tab,catalog,orderType,partner]);
+  function fromIntake(prefill:IntakeOrderPrefill){
+    const start=()=>void act(async()=>{
+      const data=await request(`/api/mobile/catalog?partnerId=${encodeURIComponent(prefill.partnerId)}`);
+      const draft=await Promise.all(prefill.items.map(async row=>{const result=await request(`/api/services?status=active&pageSize=100&q=${encodeURIComponent(row.itemName)}`);const match=result.rows.find((service:Service)=>service.name.trim().toLowerCase()===row.itemName.trim().toLowerCase());return intakeCheckoutLine(row,match,data.prices);}));
+      setTab("Kasir");setMenu("");setDetail(null);setOrderType("PARTNER");setPartner(data.partner);setCatalog(data);setIntake(prefill);setLines(draft);setStep(2);setPaid("0");setPayFull(false);setDiscountType("");setDiscountValue("0");setNotes(`Dari intake ${prefill.intakeBatchNo}`);
+    });
+    if(lines.length) confirm("Ganti draft Kasir dengan barang dari intake ini?",start);else start();
+  }
+  function changeOrderType(value:string){
+    if(value===orderType)return;
+    const change=()=>{setOrderType(value);setLines([]);setPartner(null);setIntake(null);setCustomer(null);setName("");setPhone("");setCatalog(null);};
+    if(lines.length)confirm("Mengganti tipe pesanan akan mengosongkan item draft. Lanjutkan?",change);else change();
   }
   async function save() {
     await act(async () => {
       if (discount.error) throw new Error(discount.error);
+      if (!catalog || !lines.length || lines.some(line=>!line.serviceId||line.quantity<=0)) throw new Error("Lengkapi pilihan layanan sebelum menyimpan.");
       const result = await writeOnce("/api/orders", {
-        type: "RETAIL",
-        customerId: customer?.id,
-        customerName: customer ? null : name,
-        customerPhone: customer ? null : phone.trim() || null,
+        type: orderType,
+        partnerId: orderType === "PARTNER" ? partner?.id : null,
+        intakeBatchId: intake?.intakeBatchId || null,
+        customerId: orderType === "RETAIL" ? customer?.id : null,
+        customerName: orderType === "RETAIL" && !customer ? name : null,
+        customerPhone: orderType === "RETAIL" && !customer ? phone.trim() || null : null,
         items: lines,
         notes,
+        ...catalog.defaults,
         discountType: discount.value?.type || null,
         discountValue: discount.value?.value || 0,
         discountReason: discountReason.trim(),
         sendNotification: notifyOrder,
-        ...(Number(paid) > 0
-          ? { advancePayment: { amount: Number(paid), method, sendNotification: notifyAdvance } }
+        ...(enteredPayment > 0
+          ? { advancePayment: { amount: enteredPayment, method, sendNotification: notifyAdvance } }
           : {}),
       });
       setDetail(result.order);
@@ -319,6 +355,7 @@ function Main() {
       setPhone("");
       setNotes("");
       setPaid("0");
+      setPayFull(false);setIntake(null);setOrderType("RETAIL");setPartner(null);setCatalog(null);
       setCustomerMode("existing");
       setDiscountType("");
       setDiscountValue("0");
@@ -326,7 +363,7 @@ function Main() {
       setSelected(null);
       setQty("");
       setTab("Pesanan");
-      Alert.alert("Berhasil", "Pesanan berhasil disimpan" + notificationFeedback(result.notification, notifyOrder) + notificationFeedback(result.paymentNotification, Number(paid) > 0 && notifyAdvance, "Pembayaran"));
+      Alert.alert("Berhasil", "Pesanan berhasil disimpan" + notificationFeedback(result.notification, notifyOrder) + notificationFeedback(result.paymentNotification, enteredPayment > 0 && notifyAdvance, "Pembayaran"));
       await load();
     });
   }
@@ -381,7 +418,7 @@ function Main() {
                 <Button
                   title="Coba Lagi"
                   disabled={busy}
-                  onPress={() => void act(user ? load : identity)}
+                  onPress={() => void act(user ? tab === "Kasir" ? async()=>setCatalog(await request(`/api/mobile/catalog${orderType === "PARTNER" && partner ? `?partnerId=${partner.id}` : ""}`)) : load : identity)}
                 />
               </Card>
             )}
@@ -427,6 +464,8 @@ function Main() {
                   }
                 />
               </View>
+            ) : editingOrder && detail ? (
+              <OrderEditor order={detail} user={user} onCancel={()=>setEditingOrder(false)} onSaved={order=>{setDetail(order);setEditingOrder(false);setPaid("0");setPayFull(false);}}/>
             ) : detail ? (
               <>
                 <Button
@@ -458,7 +497,13 @@ function Main() {
                   </Text>
                   <Text style={s.body}>{detail.notes}</Text>
                 </Card>
-                {!detail.invoice && can(user.role, "invoices.view") && (
+                {can(user.role,"orders.edit") && detail.status!=="CANCELLED" && <Button title="Ubah pesanan" disabled={busy} onPress={()=>setEditingOrder(true)}/>}
+                {can(user.role,"orders.cancel") && detail.status!=="CANCELLED" && (detail.status!=="COMPLETED" || ["OWNER","ADMIN"].includes(user.role)) && <Card>
+                  <Text style={s.label}>Batalkan pesanan</Text><Field label="Alasan pembatalan" value={cancelReason} onChangeText={setCancelReason}/>
+                  <Button title="Konfirmasi pembatalan" disabled={busy||cancelReason.trim().length<3||cancelReason.length>240} onPress={()=>confirm("Batalkan pesanan ini? Pembayaran yang sudah diterima tetap tercatat dan perlu ditinjau untuk refund.",()=>void act(async()=>{const result=await request(`/api/orders/${detail.id}/cancel`,"POST",{reason:cancelReason.trim()});setDetail(result.order);setCancelReason("");}))}/>
+                </Card>}
+                {can(user.role,"orders.delete") && detail.status==="CANCELLED" && Array.isArray(detail.payments) && detail.payments.length===0 && !detail.invoice && !detail.invoiceLinks?.length && <Button title="Hapus permanen pesanan kosong" disabled={busy} onPress={()=>confirm("Hapus permanen pesanan yang dibatalkan ini? Tindakan tidak dapat dibatalkan.",()=>void act(async()=>{await request(`/api/orders/${detail.id}`,"DELETE");setDetail(null);await load();}))}/>}
+                {!detail.invoice && detail.type !== "PARTNER" && detail.status !== "CANCELLED" && can(user.role, "invoices.view") && (
                   <Card>
                   <NotificationToggle value={notifyInvoice} onChange={setNotifyInvoice} disabled={busy} label="Kirim WhatsApp invoice" />
                   <Button
@@ -490,6 +535,7 @@ function Main() {
                       Invoice {detail.invoice.invoiceNo}
                     </Text>
                     <Button title="Simpan / bagikan PDF" disabled={busy} onPress={() => void act(async () => { await exportInvoicePdf(detail.invoice.id, detail.invoice.invoiceNo); })} />
+                    <Button title="Print invoice" disabled={busy} onPress={() => void act(async()=>{await printInvoicePdf(detail.invoice.id,detail.invoice.invoiceNo);})}/>
                     <NotificationToggle value={notifyInvoice} onChange={setNotifyInvoice} disabled={busy} label="Kirim WhatsApp invoice" />
                     <Button title="Kirim invoice WhatsApp" disabled={busy || !notifyInvoice}
                       onPress={() => confirm("Kirim invoice ini melalui WhatsApp?", () => void act(async () => {
@@ -509,10 +555,11 @@ function Main() {
                 {can(user.role, "payments.create") && detail.dueAmount > 0 && (
                   <Card>
                     <Text style={s.title}>Catat pembayaran</Text>
+                    <NotificationToggle label="Bayar lunas · isi seluruh sisa tagihan" value={payFull || (Number(paid) === detail.dueAmount && detail.dueAmount>0)} onChange={checked=>{setPayFull(checked);setPaid(checked?String(detail.dueAmount):"0");}} disabled={busy}/>
                     <Field
                       label="Jumlah dibayar (Rp)"
-                      value={paid}
-                      onChangeText={setPaid}
+                      value={payFull?String(detail.dueAmount):paid}
+                      onChangeText={value=>{setPayFull(false);setPaid(value);}}
                       numeric
                     />
                     {PAYMENT_METHODS.map((m) => (
@@ -530,21 +577,22 @@ function Main() {
                       title="Konfirmasi pembayaran"
                       disabled={
                         busy ||
-                        !Number.isInteger(Number(paid)) ||
-                        Number(paid) <= 0 ||
-                        Number(paid) > detail.dueAmount
+                        !Number.isInteger(enteredPayment) ||
+                        enteredPayment <= 0 ||
+                        enteredPayment > detail.dueAmount
                       }
                       onPress={() =>
                         confirm(
-                          `Catat pembayaran ${money(Number(paid))}?`,
+                          `Catat pembayaran ${money(enteredPayment)}?`,
                           () =>
                             void act(async () => {
                               const result = await writeOnce(
                                 `/api/orders/${detail.id}/payments`,
-                                { amount: Number(paid), method, sendNotification: notifyPayment },
+                                { amount: enteredPayment, method, sendNotification: notifyPayment },
                               );
                               setDetail(result.order);
                               setPaid("0");
+                              setPayFull(false);
                               Alert.alert(
                                 "Berhasil",
                                 "Pembayaran berhasil dicatat" + notificationFeedback(result.notification, notifyPayment),
@@ -588,35 +636,7 @@ function Main() {
                 )}
               </>
             ) : tab === "Beranda" ? (
-              <Home
-                name={user.name}
-                summary={summary}
-                orders={rows}
-                canCreate={can(user.role, "orders.create")}
-                onNew={() => nav("Kasir")}
-                onOrders={(f) => {
-                  nav("Pesanan");
-                  setFilter(f || "");
-                }}
-                onOpen={(id) => void openOrder(id)}
-                onRefresh={() => void act(load)}
-                shortcuts={[
-                  ["customers", "Pelanggan", "customers.view"],
-                  ["services", "Layanan", "services.view"],
-                  ["invoices", "Invoice", "invoices.view"],
-                ]
-                  .filter(([, , permission]) =>
-                    user.permissions.includes(permission),
-                  )
-                  .map(([path, title]) => ({
-                    title,
-                    artIndex: menuArtIndex[path],
-                    onPress: () => {
-                      nav("Menu");
-                      setMenu("/api/" + path);
-                    },
-                  }))}
-              />
+              <RevenueDashboard name={user.name} user={user} onNew={()=>nav("Kasir")} onOrders={f=>{nav("Pesanan");setFilter(f||"");}} onPartners={()=>{nav("Menu");setMenu("/api/partner-ops");}} />
             ) : tab === "Kasir" ? (
               can(user.role, "orders.create") ? (
                 <>
@@ -630,6 +650,8 @@ function Main() {
                   )}
                   {step === 1 ? (
                     <>
+                      <Dropdown label="Tipe pesanan" value={orderType} options={[{value:"RETAIL",label:"Pelanggan retail"},{value:"PARTNER",label:"Mitra / partner"}]} onChange={changeOrderType} disabled={busy}/>
+                      {orderType === "PARTNER" ? <RecordPicker endpoint="/api/partners" label="Mitra" value={partner} extra="&status=ACTIVE" disabled={busy} onSelect={row=>{setPartner(row);setCatalog(null);}}/> : <>
                       <CustomerPicker value={customer} mode={customerMode} disabled={busy}
                         onModeChange={(mode) => { if (mode === customerMode) return; setCustomerMode(mode); setCustomer(null); setName(""); setPhone(""); }}
                         onSelect={(row) => { setCustomer(row); setName(row.name); setPhone(row.phone || ""); }} />
@@ -639,10 +661,11 @@ function Main() {
                         <Field label="Nomor WhatsApp / telepon" value={phone} onChangeText={setPhone} />
                         <Text style={s.muted}>Pelanggan disimpan bersama pesanan saat transaksi dikonfirmasi.</Text>
                       </Card>}
+                      </>}
                       <Button
                         primary
                         title="Lanjut pilih layanan"
-                        disabled={busy || (customerMode === "existing" ? !customer : name.trim().length < 2 || name.trim().length > 120 || (!!phone.trim() && !/^[\d+()\-\s]{6,24}$/.test(phone.trim())))}
+                        disabled={busy || !catalog || (orderType === "PARTNER" ? !partner : customerMode === "existing" ? !customer : name.trim().length < 2 || name.trim().length > 120 || (!!phone.trim() && !/^[\d+()\-\s]{6,24}$/.test(phone.trim())))}
                         onPress={() => setStep(2)}
                       />
                     </>
@@ -651,16 +674,9 @@ function Main() {
                       <Text style={s.muted}>
                         Pilih layanan yang dibutuhkan pelanggan.
                       </Text>
-                      {services.map((service) => (
-                        <ChoiceRow
-                          key={service.id}
-                          title={service.name}
-                          subtitle={`${money(service.price)} / ${service.unit}`}
-                          selected={selected?.id === service.id}
-                          icon="washer"
-                          onPress={() => setSelected(service)}
-                        />
-                      ))}
+                      {!!intake && <Text style={s.muted}>Intake {intake.intakeBatchNo} · Cocokkan layanan dan periksa jumlah/berat.</Text>}
+                      <RecordPicker endpoint="/api/services" label="Layanan" value={selected} onSelect={setSelected} extra="&status=active" disabled={busy}/>
+                      {selected&&<Text style={s.body}>{money(catalog?.prices[selected.id]??selected.price)} / {selected.unit}</Text>}
                       <QuantityInput
                         unit={selected?.unit || "KG"}
                         value={qty}
@@ -682,7 +698,7 @@ function Main() {
                                 serviceId: selected.id,
                                 serviceName: selected.name,
                                 serviceUnit: selected.unit,
-                                unitPrice: selected.price,
+                                unitPrice: catalog?.prices[selected.id]??selected.price,
                                 quantity: Number(qty.replace(",", ".")),
                                 treatments: [],
                               },
@@ -696,6 +712,9 @@ function Main() {
                           <Text style={s.body}>
                             {l.serviceName} · {l.quantity} {l.serviceUnit}
                           </Text>
+                          {intake&&<RecordPicker endpoint="/api/services" label={`Layanan item ${i+1}`} value={l.serviceId?{id:l.serviceId,name:l.serviceName}:null} extra="&status=active" disabled={busy} onSelect={service=>setLines(lines.map((line,j)=>j===i?{...line,serviceId:service.id,serviceName:service.name,serviceUnit:service.unit,unitPrice:catalog?.prices[service.id]??service.price}:line))}/>}
+                          <Field label={`Jumlah item ${i+1} (${l.serviceUnit})`} value={String(l.quantity)} numeric onChangeText={value=>setLines(lines.map((line,j)=>j===i?{...line,quantity:Number(value.replace(",","."))}:line))}/>
+                          {intake&&<Field label={`Berat item ${i+1} (kg)`} value={l.weightKg==null?"":String(l.weightKg)} numeric onChangeText={value=>setLines(lines.map((line,j)=>j===i?{...line,weightKg:value.trim()?Number(value.replace(",",".")):null}:line))}/>}
                           <Button
                             title="Hapus item"
                             onPress={() =>
@@ -712,7 +731,7 @@ function Main() {
                       <Button
                         primary
                         title="Lanjut pembayaran"
-                        disabled={!lines.length}
+                        disabled={!lines.length || lines.some(l=>!l.serviceId||!Number.isFinite(l.quantity)||l.quantity<=0||l.quantity>1000000||(l.weightKg!=null&&(!Number.isFinite(l.weightKg)||l.weightKg<0||l.weightKg>1000000)))}
                         onPress={() => setStep(3)}
                       />
                     </>
@@ -731,7 +750,7 @@ function Main() {
                         {!!discount.error && <Text accessibilityRole="alert" style={{color: c.error}}>{discount.error}</Text>}
                       </Card>
                       <Card>
-                        <Text style={s.title}>{name}</Text>
+                        <Text style={s.title}>{orderType === "PARTNER" ? partner?.name : name}</Text>
                         {lines.map((l, i) => (
                           <Text key={i} style={s.body}>
                             {l.serviceName} · {l.quantity} {l.serviceUnit}
@@ -742,16 +761,20 @@ function Main() {
                         </Text>
                         <Text style={s.body}>Subtotal {money(preview.subtotal)}</Text>
                         {preview.discountAmount > 0 && <Text style={s.body}>Diskon −{money(preview.discountAmount)}</Text>}
+                        {preview.pickupFee>0&&<Text style={s.body}>Jemput {money(preview.pickupFee)}</Text>}
+                        {preview.deliveryFee>0&&<Text style={s.body}>Antar {money(preview.deliveryFee)}</Text>}
+                        {preview.taxAmount>0&&<Text style={s.body}>Pajak {preview.taxRate}% · {money(preview.taxAmount)}</Text>}
                         <Text style={s.muted}>
                           Jumlah akhir ditentukan server saat disimpan.
                         </Text>
                       </Card>
                       {can(user.role, "payments.create") && (
                         <>
+                          <NotificationToggle label="Bayar lunas · isi seluruh total pesanan" value={payFull || (Number(paid)===preview.total && preview.total>0)} onChange={checked=>{setPayFull(checked);setPaid(checked?String(preview.total):"0");}} disabled={busy}/>
                           <Field
                             label="Bayar sekarang (Rp), isi 0 bila belum bayar"
-                            value={paid}
-                            onChangeText={setPaid}
+                            value={payFull?String(preview.total):paid}
+                            onChangeText={value=>{setPayFull(false);setPaid(value);}}
                             numeric
                           />
                           {PAYMENT_METHODS.map((m) => (
@@ -763,7 +786,7 @@ function Main() {
                               icon="wallet"
                             />
                           ))}
-                          {Number(paid) > 0 && <NotificationToggle value={notifyAdvance} onChange={setNotifyAdvance} disabled={busy} label="Kirim WhatsApp konfirmasi uang muka" />}
+                          {enteredPayment > 0 && <NotificationToggle value={notifyAdvance} onChange={setNotifyAdvance} disabled={busy} label="Kirim WhatsApp konfirmasi uang muka" />}
                         </>
                       )}
                       <NotificationToggle value={notifyOrder} onChange={setNotifyOrder} disabled={busy} label="Kirim WhatsApp pesanan baru" />
@@ -773,9 +796,9 @@ function Main() {
                         disabled={
                           busy ||
                           !!discount.error ||
-                          !Number.isInteger(Number(paid)) ||
-                          Number(paid) < 0 ||
-                          Number(paid) > preview.total
+                          !catalog || !Number.isInteger(enteredPayment) ||
+                          enteredPayment < 0 ||
+                          enteredPayment > preview.total
                         }
                         onPress={() =>
                           confirm("Simpan pesanan ini?", () => void save())
@@ -787,6 +810,12 @@ function Main() {
               ) : (
                 <Text style={s.body}>Anda tidak memiliki akses kasir.</Text>
               )
+            ) : menu === "/api/partner-ops" ? (
+              <PartnerOperations user={user} onOpenOrder={id=>void openOrder(id)} onCreateOrder={fromIntake}/>
+            ) : menu === "/api/partner-invoices" ? (
+              <PartnerInvoicesScreen user={user} onOpenOrder={id=>void openOrder(id)}/>
+            ) : managed ? (
+              <ManagementScreen resource={menu} user={user}/>
             ) : tab === "Pesanan" || menu ? (
               <>
                 <Text style={s.title}>
@@ -806,10 +835,6 @@ function Main() {
                         } as Record<string, string>
                       )[menu] || "Menu"}
                 </Text>
-                {menu === "/api/customers" && can(user.role, "customers.manage") && (
-                  addingCustomer ? <CustomerForm onCancel={() => setAddingCustomer(false)} onSaved={() => { setAddingCustomer(false); setQ(""); setPage(1); void act(load); }} />
-                    : <Button primary title="+ Tambah pelanggan" disabled={busy} onPress={() => setAddingCustomer(true)} />
-                )}
                 <Field
                   label="Cari"
                   value={q}
@@ -853,8 +878,8 @@ function Main() {
                       onPress={() => void openOrder(row.id)}
                     />
                   ) : (
-                    <Card key={row.id}>
-                      <Text style={s.title}>
+                    <View key={row.id} style={{paddingVertical:10,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:c.border,gap:4}}>
+                      <Text style={s.label}>
                         {row.orderNo ||
                           row.name ||
                           row.invoiceNo ||
@@ -866,9 +891,14 @@ function Main() {
                         {row.customer?.name ||
                           row.partner?.name ||
                           row.customerName || row.partnerName ||
+                          row.order?.customer?.name ||
                           row.phone ||
                           ""}
                       </Text>
+                      {row.amount!==undefined&&<Text style={s.body}>{row.type === "REFUND" ? "Refund · " : ""}{money(row.amount)} · {PAYMENT_METHODS.find(m=>m.value===row.method)?.label||row.method||""}</Text>}
+                      {(row.paidAt||row.createdAt)&&<Text style={s.muted}>{formatDateTime(row.paidAt||row.createdAt)}</Text>}
+                      {row.actorName&&<Text style={s.muted}>{row.actorName} · {row.entity}</Text>}
+                      {menu==="/api/payments"&&row.order?.id&&<Button title={`Buka ${row.order.orderNo}`} onPress={()=>void openOrder(row.order.id)}/>}
                       {row.total !== undefined && (
                         <Text style={s.body}>{money(row.total)}</Text>
                       )}
@@ -891,6 +921,7 @@ function Main() {
                       )}
                       {menu === "/api/invoices" && can(user.role, "invoices.view") && <>
                         <Button title="Simpan / bagikan PDF" disabled={busy} onPress={() => void act(async () => { await exportInvoicePdf(row.id, row.invoiceNo); })} />
+                        <Button title="Print invoice" disabled={busy} onPress={()=>void act(async()=>{await printInvoicePdf(row.id,row.invoiceNo);})}/>
                         <Button title="Lihat pesanan invoice" disabled={busy || !row.order?.id} onPress={() => void openOrder(row.order.id)} />
                       </>}
                       {row.orderNo && (
@@ -899,7 +930,7 @@ function Main() {
                           onPress={() => void openOrder(row.id)}
                         />
                       )}
-                    </Card>
+                    </View>
                   ),
                 )}
                 <Text style={s.body}>
@@ -920,14 +951,17 @@ function Main() {
             ) : (
               <>
                 <Text style={s.title}>Ruang kerja.</Text>
-                <Text style={s.muted}>BunaLaundry App · Versi 2.1</Text>
+                <Text style={s.muted}>BunaLaundry App · Versi 2.2</Text>
                 <Text style={s.muted}>
                   Semua kebutuhan laundry, dalam satu tempat.
                 </Text>
                 {[
                   ["customers", "Pelanggan", "customers.view"],
                   ["services", "Layanan dan harga", "services.view"],
+                  ["treatments", "Treatment tambahan", "services.view"],
                   ["partners", "Mitra", "partners.view"],
+                  ["partner-ops", "Intake & operasional mitra", "partner.ops"],
+                  ["partner-invoices", "Invoice mitra", "partner.invoice"],
                   ["invoices", "Invoice", "invoices.view"],
                   ["payments", "Riwayat pembayaran", "payments.create"],
                   ["expenses", "Pengeluaran", "expenses.manage"],
@@ -939,7 +973,7 @@ function Main() {
                   .map(([path, label]) => (
                     <MenuRow
                       key={path}
-                      artIndex={menuArtIndex[path]}
+                      artIndex={menuArtIndex[path] ?? (path === "partner-invoices" ? 3 : path === "treatments" ? 0 : 2)}
                       icon={
                         ["customers", "partners", "users"].includes(path)
                           ? "users"
@@ -1012,18 +1046,18 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
   title: {
-    fontSize: 23,
+    fontSize: 20,
     fontWeight: "700",
     letterSpacing: -0.8,
     color: c.text,
     marginBottom: 8,
   },
   label: { fontSize: 14, fontWeight: "600", color: c.text, marginBottom: 6 },
-  body: { fontSize: 15, color: c.text, lineHeight: 23, marginBottom: 4 },
-  muted: { fontSize: 14, color: c.muted, lineHeight: 21 },
+  body: { fontSize: 14, color: c.text, lineHeight: 23, marginBottom: 4 },
+  muted: { fontSize: 13, color: c.muted, lineHeight: 21 },
   content: { paddingHorizontal: 18, paddingTop: 6, gap: 12, paddingBottom: 24 },
   card: {
-    padding: 14,
+    padding: 12,
     backgroundColor: c.surface,
     borderRadius: 16,
     borderWidth: 1,
@@ -1032,7 +1066,7 @@ const s = StyleSheet.create({
   },
   input: {
     minHeight: 48,
-    fontSize: 16,
+    fontSize: 14,
     color: c.text,
     backgroundColor: "#F7F9FB",
     borderWidth: 1,
@@ -1054,7 +1088,7 @@ const s = StyleSheet.create({
   },
   primaryButton: { backgroundColor: c.primary, borderColor: c.primary },
   buttonText: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: "600",
     color: c.primary,
     textAlign: "center",

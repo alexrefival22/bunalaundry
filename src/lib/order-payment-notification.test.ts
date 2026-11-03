@@ -157,6 +157,26 @@ function checkoutInput() {
 }
 
 describe("checkout payment receipt independence", () => {
+  it("preserves intake-linked order category and measured weight through authoritative pricing", async () => {
+    const partnerTx = {
+      ...tx,
+      partner: { findUnique: vi.fn().mockResolvedValue({ id: "partner-1", name: "Hotel test", status: "ACTIVE", creditLimit: 0 }) },
+      intakeBatch: { findUnique: vi.fn().mockResolvedValue({ id: "intake-1", partnerId: "partner-1" }) },
+    };
+    mocks.transaction.mockImplementationOnce(async (fn: (client: typeof partnerTx) => Promise<unknown>) => {
+      const result = await fn(partnerTx); committed = true; return result;
+    });
+    const input = orderCreateSchema.parse({
+      type: "PARTNER", partnerId: "partner-1", intakeBatchId: "intake-1", sendNotification: false,
+      items: [{ categoryId: "category-1", serviceName: "Sprei", serviceUnit: "PCS", quantity: 6, unitPrice: 10_000, weightKg: 3.5 }],
+    });
+    await createOrder(input, user);
+    expect(mocks.createOrder.mock.calls[0][0].data).toMatchObject({
+      partnerId: "partner-1", intakeBatchId: "intake-1",
+      items: { create: [expect.objectContaining({ categoryId: "category-1", weightKg: 3.5, quantity: 6, lineTotal: 60_000 })] },
+    });
+  });
+
   it("sends only the advance-payment receipt when order notification is unchecked", async () => {
     const input = orderCreateSchema.parse(checkoutInput());
     input.advancePayment!.sendNotification = true;
