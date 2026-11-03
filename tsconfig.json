@@ -37,6 +37,7 @@
     "/tmp/buna-next-b2c2/types/**/*.ts"
   ],
   "exclude": [
-    "node_modules"
+    "node_modules",
+    "apps/mobile"
   ]
 }

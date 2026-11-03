@@ -160,6 +160,7 @@ function priceOrder(params: {
       quantity: item.quantity,
       unitPrice: item.unitPrice,
       discount: item.discount,
+      weightKg: item.weightKg,
       note: item.note,
       treatments: item.treatments.map((treatment) => ({
         treatmentId: treatment.treatmentId ?? null,
@@ -286,7 +287,8 @@ export async function createOrder(
   const canOverride = user.role === "OWNER" || user.role === "ADMIN";
 
   let notification: SendResult | null = null;
-  const orderId = await prisma.$transaction(
+  let paymentNotification: SendResult | null = null;
+  const created = await prisma.$transaction(
     async (tx) => {
       let partnerId: string | null = null;
       let partnerName = "";
@@ -412,8 +414,9 @@ export async function createOrder(
         },
       });
 
+      let advanceReceipt: { receiptNo: string; amount: number; method: string } | null = null;
       if (input.advancePayment && input.advancePayment.amount > 0) {
-        await createPaymentRecord(tx, {
+        const payment = await createPaymentRecord(tx, {
           orderId: order.id,
           amount: Math.min(input.advancePayment.amount, totals.total),
           method: input.advancePayment.method,
@@ -423,17 +426,26 @@ export async function createOrder(
           docPrefix,
         });
         await recalcOrderPayment(tx, order.id);
+        if (input.advancePayment.sendNotification) {
+          advanceReceipt = { receiptNo: payment.receiptNo, amount: payment.amount, method: payment.method };
+          if (settings.whatsappProvider === "gateway") {
+            paymentNotification = await sendOrderNotification({
+              orderId: order.id, event: "PAYMENT_RECEIVED", payment: advanceReceipt,
+              userId: user.id, settings, tx,
+            });
+          }
+        }
       }
 
       if (input.sendNotification && settings.whatsappProvider === "gateway") {
         notification = await sendOrderNotification({ orderId: order.id, event: "ORDER_RECEIVED", userId: user.id, settings, tx });
       }
-      return order.id;
+      return { orderId: order.id, advanceReceipt };
     },
     { timeout: 20_000 },
   );
 
-  const order = await getOrder(orderId);
+  const order = await getOrder(created.orderId);
   if (!order) throw new ApiError(500, "Pesanan gagal dimuat setelah dibuat.");
 
   await writeAudit({
@@ -458,7 +470,18 @@ export async function createOrder(
     }
   }
 
-  return { order, notification };
+  if (created.advanceReceipt && settings.whatsappProvider !== "gateway") {
+    try {
+      paymentNotification = await sendOrderNotification({
+        orderId: order.id, event: "PAYMENT_RECEIVED", payment: created.advanceReceipt,
+        userId: user.id, settings,
+      });
+    } catch {
+      paymentNotification = { id: null, status: "FAILED", error: "Pembayaran tersimpan, tetapi notifikasi WhatsApp belum berhasil dibuat." };
+    }
+  }
+
+  return { order, notification, paymentNotification };
 }
 
 export async function updateOrder(
@@ -702,17 +725,18 @@ export async function cancelOrder(
   return { order, requiresRefund: existing.paidAmount };
 }
 
-export type PaymentResult = { order: FullOrder; receiptNo: string };
+export type PaymentResult = { order: FullOrder; receiptNo: string; notification: SendResult | null };
 
 export async function addOrderPayment(
   orderId: string,
-  input: { amount: number; method: string; reference?: string | null; note?: string | null; paidAt?: Date | null; type?: string },
+  input: { amount: number; method: string; reference?: string | null; note?: string | null; paidAt?: Date | null; type?: string; sendNotification?: boolean },
   user: SessionUser,
   meta: { ip?: string | null } = {},
 ): Promise<PaymentResult> {
   const settings = await getSettings();
   const docPrefix = docPrefixes(settings);
   const isRefund = input.type === "REFUND";
+  let notification: SendResult | null = null;
 
   const receiptNo = await prisma.$transaction(async (tx) => {
     const order = await tx.order.findUnique({ where: { id: orderId }, include: { payments: true } });
@@ -747,6 +771,13 @@ export async function addOrderPayment(
     });
 
     await recalcOrderPayment(tx, orderId);
+    if (input.sendNotification && !isRefund && settings.whatsappProvider === "gateway") {
+      notification = await sendOrderNotification({
+        orderId, event: "PAYMENT_RECEIVED",
+        payment: { receiptNo: payment.receiptNo, amount: payment.amount, method: payment.method },
+        userId: user.id, settings, tx,
+      });
+    }
     return payment.receiptNo;
   });
 
@@ -761,7 +792,18 @@ export async function addOrderPayment(
 
   const order = await getOrder(orderId);
   if (!order) throw new ApiError(500, "Pesanan gagal dimuat.");
-  return { order, receiptNo };
+  if (input.sendNotification && !isRefund && settings.whatsappProvider !== "gateway") {
+    try {
+      notification = await sendOrderNotification({
+        orderId, event: "PAYMENT_RECEIVED",
+        payment: { receiptNo, amount: input.amount, method: input.method },
+        userId: user.id, settings,
+      });
+    } catch {
+      notification = { id: null, status: "FAILED", error: "Pembayaran tersimpan, tetapi notifikasi WhatsApp belum berhasil dibuat." };
+    }
+  }
+  return { order, receiptNo, notification };
 }
 
 /** Forces a re-sync of paid/due figures (used by maintenance tasks and tests). */
@@ -791,4 +833,4 @@ export const EVENT_BY_STATUS: Partial<Record<OrderStatus, "READY" | "DELIVERING"
   COMPLETED: "COMPLETED",
 };
 
-export type CreateOrderResult = { order: FullOrder; notification: SendResult | null };
+export type CreateOrderResult = { order: FullOrder; notification: SendResult | null; paymentNotification: SendResult | null };

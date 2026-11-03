@@ -54,10 +54,14 @@ export const DEFAULT_TEMPLATES: Record<NotificationEvent, string> = {
     "Halo {customer}, pesanan {order_no} telah selesai diserahkan. Terima kasih telah mempercayakan laundry Anda kepada {business}.",
   PAYMENT_REMINDER:
     "Halo {customer}, berikut pengingat pembayaran untuk pesanan {order_no}.\n\nTotal: {total}\nStatus pembayaran: {payment_status}\n\n{business}",
+  PAYMENT_RECEIVED:
+    "Halo {customer}, pembayaran untuk pesanan {order_no} telah diterima.\n\nNomor bukti: {receipt_no}\nNominal: {payment_amount}\nMetode: {payment_method}\nSisa tagihan: {due_amount}\nStatus pembayaran: {payment_status}\n\nTerima kasih, {business}.",
   INVOICE:
     "Halo {customer}, berikut invoice pesanan {order_no}.\n\nTotal: {total}\nStatus pembayaran: {payment_status}\n\n{business}\n{invoice_url}",
   PARTNER_INVOICE:
     "Halo {partner}, invoice rekap {invoice_no} periode {period} telah diterbitkan.\n\nJumlah pesanan: {order_count}\nTotal tagihan: {total}\nJatuh tempo: {due_date}\n\nPembayaran: {payment_info}\n\n{business}",
+  PARTNER_PAYMENT_RECEIVED:
+    "Halo {partner}, pembayaran invoice {invoice_no} telah diterima.\n\nReferensi pembayaran: {receipt_no}\nKuitansi alokasi: {receipt_nos}\nNominal pembayaran: {payment_amount}\nMetode: {payment_method}\nSisa tagihan: {due_amount}\nStatus: {payment_status}\n\nTerima kasih, {business}.",
 };
 
 const DEFAULTS: Record<string, string> = {

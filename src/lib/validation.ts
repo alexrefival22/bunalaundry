@@ -229,6 +229,7 @@ export const orderCreateSchema = z
         method: z.enum(PAYMENT_METHOD_VALUES).default("CASH"),
         reference: optionalText(80),
         note: optionalText(200),
+        sendNotification: z.boolean().optional().default(false),
       })
       .optional(),
     ...orderBase,
@@ -264,6 +265,7 @@ export const paymentSchema = z.object({
   note: optionalText(200),
   paidAt: z.coerce.date().optional().nullable(),
   type: z.enum(["PAYMENT", "REFUND"]).default("PAYMENT"),
+  sendNotification: z.boolean().optional().default(false),
 });
 
 // ---------------------------------------------------------------- finance
@@ -350,6 +352,7 @@ export const adjustmentSchema = z.object({
 export const partnerInvoiceSchema = z
   .object({
     partnerId: z.string().trim().min(1, "Partner wajib dipilih."),
+    sendNotification: z.boolean().default(true),
     periodStart: z.coerce.date(),
     periodEnd: z.coerce.date(),
     /** Jenis diskon invoice: persen dari subtotal atau nominal rupiah. */
@@ -364,6 +367,7 @@ export const partnerInvoiceSchema = z
   });
 
 export const partnerPaymentSchema = z.object({
+  sendNotification: z.boolean().default(false),
   amount: moneySchema.refine((value) => value > 0, { message: "Nominal harus lebih dari 0." }),
   method: z.enum(PAYMENT_METHOD_VALUES).default("CASH"),
   reference: optionalText(80),

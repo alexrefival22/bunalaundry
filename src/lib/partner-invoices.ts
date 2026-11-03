@@ -27,8 +27,8 @@ import type { SessionUser } from "./auth";
 import type { partnerInvoiceSchema, partnerPaymentSchema } from "./validation";
 import type { z } from "zod";
 
-export type PartnerInvoiceInput = z.infer<typeof partnerInvoiceSchema>;
-export type PartnerPaymentInput = z.infer<typeof partnerPaymentSchema>;
+export type PartnerInvoiceInput = Omit<z.infer<typeof partnerInvoiceSchema>, "sendNotification"> & { sendNotification?: boolean };
+export type PartnerPaymentInput = Omit<z.infer<typeof partnerPaymentSchema>, "sendNotification"> & { sendNotification?: boolean };
 
 const DAY_MS = 86_400_000;
 
@@ -700,7 +700,7 @@ export async function createPartnerInvoice(
         },
       });
 
-      if (settings.whatsappProvider === "gateway") {
+      if (input.sendNotification !== false && settings.whatsappProvider === "gateway") {
         notification = await sendPartnerInvoiceNotification({ invoiceId: created.id, userId: actor.id, settings, tx });
       }
       return { invoice: created, billedCount: orders.length };
@@ -727,13 +727,14 @@ export async function createPartnerInvoice(
 
   // Kegagalan notifikasi tidak boleh membatalkan invoice yang sudah terbit.
   try {
-    if (settings.whatsappProvider !== "gateway") notification = await sendPartnerInvoiceNotification({
+    if (input.sendNotification !== false && settings.whatsappProvider !== "gateway") notification = await sendPartnerInvoiceNotification({
       invoiceId: invoice.id,
       userId: actor.id,
       settings,
     });
   } catch (error) {
     console.error("[partner-invoices] notifikasi gagal:", error instanceof Error ? error.message : error);
+    notification = { id: null, status: "FAILED", error: "Invoice tersimpan, tetapi notifikasi WhatsApp belum berhasil dibuat." };
   }
 
   return {
@@ -755,10 +756,11 @@ export async function recordPartnerInvoicePayment(
   input: PartnerPaymentInput,
   actor: SessionUser,
   meta: { ip?: string | null } = {},
-): Promise<{ id: string; paidAmount: number; dueAmount: number; status: string }> {
+): Promise<{ id: string; paidAmount: number; dueAmount: number; status: string; receiptNo: string; receiptNos: string[]; notification: SendResult | null }> {
   const settings = await getSettings();
   const prefixes = docPrefixes(settings);
   const paidAt = input.paidAt ?? new Date();
+  let notification: SendResult | null = null;
 
   const updated = await prisma.$transaction(
     async (tx) => {
@@ -790,6 +792,7 @@ export async function recordPartnerInvoicePayment(
       }
 
       let remaining = input.amount;
+      const receiptNos: string[] = [];
       for (const link of invoice.orders) {
         if (remaining <= 0) break;
         const order = link.order;
@@ -797,6 +800,7 @@ export async function recordPartnerInvoicePayment(
         if (allocation <= 0) continue;
 
         const receiptNo = await nextDocNumber(tx, "payment", { prefixes, date: paidAt });
+        receiptNos.push(receiptNo);
         await tx.payment.create({
           data: {
             receiptNo,
@@ -826,10 +830,18 @@ export async function recordPartnerInvoicePayment(
       }
 
       const paidAmount = invoice.paidAmount + input.amount;
-      return tx.partnerInvoice.update({
+      if (!receiptNos.length || remaining > 0) throw new ApiError(422, "Pembayaran belum dapat dialokasikan ke pesanan invoice.");
+      const invoiceUpdated = await tx.partnerInvoice.update({
         where: { id: invoice.id },
         data: { paidAmount, status: paidAmount >= invoice.total ? "PAID" : "PARTIAL" },
       });
+      if (input.sendNotification && settings.whatsappProvider === "gateway") {
+        notification = await sendPartnerInvoiceNotification({
+          invoiceId, payment: { receiptNo: receiptNos[0], receiptNos, amount: input.amount, method: input.method },
+          userId: actor.id, settings, tx,
+        });
+      }
+      return { ...invoiceUpdated, receiptNos };
     },
     { timeout: 20_000 },
   );
@@ -849,8 +861,22 @@ export async function recordPartnerInvoicePayment(
     ip: meta.ip,
   });
 
+  if (input.sendNotification && settings.whatsappProvider !== "gateway") {
+    try {
+      notification = await sendPartnerInvoiceNotification({
+        invoiceId, payment: { receiptNo: updated.receiptNos[0], receiptNos: updated.receiptNos, amount: input.amount, method: input.method },
+        userId: actor.id, settings,
+      });
+    } catch {
+      notification = { id: null, status: "FAILED", error: "Pembayaran invoice tersimpan, tetapi notifikasi WhatsApp belum berhasil dibuat." };
+    }
+  }
+
   return {
     id: updated.id,
+    receiptNo: updated.receiptNos[0],
+    receiptNos: updated.receiptNos,
+    notification,
     paidAmount: updated.paidAmount,
     dueAmount: invoiceDueAmount(updated),
     status: updated.status,
