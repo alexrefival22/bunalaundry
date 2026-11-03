@@ -4,7 +4,7 @@ import { enqueueGateway } from "./whatsapp-outbox";
 import { prisma } from "./db";
 import { getSettings, type AppSettings } from "./settings";
 import { formatDate, formatDateTime, formatIDR } from "./format";
-import { PAYMENT_STATUS_LABELS, type NotificationEvent, type PaymentStatus } from "./constants";
+import { PAYMENT_STATUS_LABELS, paymentMethodLabel, type NotificationEvent, type PaymentStatus } from "./constants";
 import { publicInvoiceUrl, publicTrackUrl } from "./signed-link";
 
 /**
@@ -324,12 +324,17 @@ export type OrderNotificationInput = {
   userId?: string | null;
   force?: boolean;
   settings?: AppSettings;
+  /** Receipt-specific identity ensures distinct installments are never deduplicated together. */
+  payment?: { receiptNo: string; amount: number; method: string };
 };
 
 /** Notification-triggering events ignore the "notify on status change" switch. */
-const ALWAYS_NOTIFY: NotificationEvent[] = ["ORDER_RECEIVED", "INVOICE", "PAYMENT_REMINDER"];
+const ALWAYS_NOTIFY: NotificationEvent[] = ["ORDER_RECEIVED", "INVOICE", "PAYMENT_REMINDER", "PAYMENT_RECEIVED"];
 
 export async function sendOrderNotification(input: OrderNotificationInput): Promise<SendResult> {
+  if (input.event === "PAYMENT_RECEIVED" && !input.payment?.receiptNo) {
+    return { id: null, status: "SKIPPED", error: "Nomor bukti pembayaran wajib tersedia untuk notifikasi pembayaran." };
+  }
   const settings = input.settings ?? (await getSettings());
   if (!settings.whatsappEnabled) {
     return { id: null, status: "SKIPPED", error: "Notifikasi WhatsApp dinonaktifkan di Pengaturan." };
@@ -357,6 +362,10 @@ export async function sendOrderNotification(input: OrderNotificationInput): Prom
     business: settings.businessName,
     invoice_url: order.invoice ? publicInvoiceUrl(order.invoice.id) : "",
     tracking_url: publicTrackUrl(order.orderNo),
+    receipt_no: input.payment?.receiptNo ?? "",
+    payment_amount: input.payment ? formatIDR(input.payment.amount) : "",
+    payment_method: input.payment ? paymentMethodLabel(input.payment.method) : "",
+    due_amount: formatIDR(order.dueAmount),
   };
 
   const message = renderTemplate(settings.templates[input.event], vars).trim();
@@ -369,7 +378,9 @@ export async function sendOrderNotification(input: OrderNotificationInput): Prom
     orderId: order.id,
     partnerId: order.partnerId,
     userId: input.userId ?? null,
-    dedupeKey: `order:${order.id}:${input.event}`,
+    dedupeKey: input.event === "PAYMENT_RECEIVED"
+      ? `order:${order.id}:${input.event}:${input.payment!.receiptNo}`
+      : `order:${order.id}:${input.event}`,
     force: input.force,
     settings,
   });

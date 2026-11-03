@@ -229,6 +229,7 @@ export const orderCreateSchema = z
         method: z.enum(PAYMENT_METHOD_VALUES).default("CASH"),
         reference: optionalText(80),
         note: optionalText(200),
+        sendNotification: z.boolean().optional().default(false),
       })
       .optional(),
     ...orderBase,
@@ -264,6 +265,7 @@ export const paymentSchema = z.object({
   note: optionalText(200),
   paidAt: z.coerce.date().optional().nullable(),
   type: z.enum(["PAYMENT", "REFUND"]).default("PAYMENT"),
+  sendNotification: z.boolean().optional().default(false),
 });
 
 // ---------------------------------------------------------------- finance

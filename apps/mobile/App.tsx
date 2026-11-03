@@ -1,5 +1,11 @@
 import { Touch, SoftScene } from "./src/components/Touch";
 import { menuArtIndex } from "./src/components/Artwork";
+import { OpeningSplash } from "./src/components/OpeningSplash";
+import { CustomerPicker, type CustomerMode } from "./src/components/CustomerPicker";
+import { CustomerForm } from "./src/components/CustomerForm";
+import { Dropdown, NotificationToggle } from "./src/components/FormControls";
+import { exportInvoicePdf } from "./src/invoice-export";
+import { checkoutDiscount, notificationFeedback } from "./src/checkout";
 import {
   Brand,
   QuantityInput,
@@ -137,6 +143,27 @@ function Main() {
     [notes, setNotes] = useState(""),
     [paid, setPaid] = useState("0"),
     [method, setMethod] = useState("CASH");
+  const [customerMode, setCustomerMode] = useState<CustomerMode>("existing");
+  const [addingCustomer, setAddingCustomer] = useState(false);
+  const [discountType, setDiscountType] = useState("");
+  const [discountValue, setDiscountValue] = useState("0");
+  const [discountReason, setDiscountReason] = useState("");
+  const [notifyOrder, setNotifyOrder] = useState(true);
+  const [notifyAdvance, setNotifyAdvance] = useState(true);
+  const [notifyInvoice, setNotifyInvoice] = useState(true);
+  const [notifyPayment, setNotifyPayment] = useState(true);
+  const [notifyStatus, setNotifyStatus] = useState(true);
+  const [nextStatus, setNextStatus] = useState("");
+  const [statusNote, setStatusNote] = useState("");
+  function resetDraft() {
+    setStep(1); setLines([]); setCustomer(null); setCustomerMode("existing");
+    setName(""); setPhone(""); setNotes(""); setPaid("0"); setMethod("CASH");
+    setSelected(null); setQty(""); setDiscountType(""); setDiscountValue("0");
+    setDiscountReason(""); setNotifyOrder(true); setNotifyAdvance(true);
+    setNotifyInvoice(true); setNotifyPayment(true); setNotifyStatus(true);
+    setNextStatus(""); setStatusNote(""); setAddingCustomer(false);
+    setServices([]); setQ(""); setPage(1);
+  }
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   useEffect(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
@@ -172,6 +199,7 @@ function Main() {
       setUser(null);
       setDetail(null);
       setRows([]);
+      resetDraft();
       setLines([]);
       setCustomer(null);
       setName("");
@@ -201,7 +229,7 @@ function Main() {
   }, [detail, tab, step]);
   const endpoint =
     tab === "Kasir"
-      ? "/api/customers"
+      ? ""
       : tab === "Beranda" || tab === "Pesanan"
         ? "/api/orders"
         : menu;
@@ -215,7 +243,7 @@ function Main() {
       );
       if (id !== generation.current) return;
       setRows(data.rows || (Array.isArray(data) ? data : []));
-      setPages(data.pageCount || 1);
+      setPages(data.pageCount || Math.max(1, Math.ceil((data.total || 0) / (data.pageSize || 20))));
       if (data.summary) setSummary(data.summary);
     } catch (e) {
       if (id === generation.current) setError((e as Error).message);
@@ -239,11 +267,16 @@ function Main() {
     });
     return () => sub.remove();
   }, [user, endpoint, page, q, filter]);
-  const preview = computeOrderTotals({ items: lines });
+  const basePreview = computeOrderTotals({ items: lines });
+  const discount = checkoutDiscount(discountType, discountValue, discountReason, basePreview.subtotal);
+  const preview = computeOrderTotals({ items: lines, discount: discount.value });
+  const allowedStatuses = detail && user ? ORDER_STATUSES.filter(st => st !== "CANCELLED" && canTransition(detail.status, st, user.role)) : [];
   async function openOrder(id: string) {
     await act(async () => {
       setDetail(await request("/api/orders/" + id));
       setPaid("0");
+      setNextStatus("");
+      setStatusNote("");
     });
   }
   function nav(t: string) {
@@ -253,6 +286,7 @@ function Main() {
     setQ("");
     setPage(1);
     setFilter("");
+    setAddingCustomer(false);
     if (t === "Kasir" && can(user?.role, "orders.create"))
       void act(async () => {
         const data = await request("/api/services?status=active&pageSize=100");
@@ -261,16 +295,20 @@ function Main() {
   }
   async function save() {
     await act(async () => {
+      if (discount.error) throw new Error(discount.error);
       const result = await writeOnce("/api/orders", {
         type: "RETAIL",
         customerId: customer?.id,
         customerName: customer ? null : name,
-        customerPhone: phone || null,
+        customerPhone: customer ? null : phone.trim() || null,
         items: lines,
         notes,
-        sendNotification: false,
+        discountType: discount.value?.type || null,
+        discountValue: discount.value?.value || 0,
+        discountReason: discountReason.trim(),
+        sendNotification: notifyOrder,
         ...(Number(paid) > 0
-          ? { advancePayment: { amount: Number(paid), method } }
+          ? { advancePayment: { amount: Number(paid), method, sendNotification: notifyAdvance } }
           : {}),
       });
       setDetail(result.order);
@@ -281,8 +319,14 @@ function Main() {
       setPhone("");
       setNotes("");
       setPaid("0");
+      setCustomerMode("existing");
+      setDiscountType("");
+      setDiscountValue("0");
+      setDiscountReason("");
+      setSelected(null);
+      setQty("");
       setTab("Pesanan");
-      Alert.alert("Berhasil", "Pesanan berhasil disimpan");
+      Alert.alert("Berhasil", "Pesanan berhasil disimpan" + notificationFeedback(result.notification, notifyOrder) + notificationFeedback(result.paymentNotification, Number(paid) > 0 && notifyAdvance, "Pembayaran"));
       await load();
     });
   }
@@ -407,6 +451,7 @@ function Main() {
                     </Text>
                   ))}
                   <Text style={s.title}>{money(detail.total)}</Text>
+                  {detail.discountAmount > 0 && <Text style={s.body}>Diskon {detail.discountType === "PERCENT" ? `${detail.discountValue}% · ` : ""}−{money(detail.discountAmount)}</Text>}
                   <Text style={s.body}>
                     Dibayar {money(detail.paidAmount)} · Sisa{" "}
                     {money(detail.dueAmount)}
@@ -414,6 +459,8 @@ function Main() {
                   <Text style={s.body}>{detail.notes}</Text>
                 </Card>
                 {!detail.invoice && can(user.role, "invoices.view") && (
+                  <Card>
+                  <NotificationToggle value={notifyInvoice} onChange={setNotifyInvoice} disabled={busy} label="Kirim WhatsApp invoice" />
                   <Button
                     title="Terbitkan invoice"
                     disabled={busy}
@@ -422,24 +469,33 @@ function Main() {
                         "Terbitkan invoice untuk pesanan ini?",
                         () =>
                           void act(async () => {
-                            await request(
+                            const result = await request(
                               `/api/orders/${detail.id}/invoice`,
                               "POST",
-                              { sendNotification: false },
+                              { sendNotification: notifyInvoice },
                             );
                             setDetail(
                               await request("/api/orders/" + detail.id),
                             );
+                            Alert.alert("Invoice diterbitkan", notificationFeedback(result.notification, notifyInvoice) || "Invoice tersimpan.");
                           }),
                       )
                     }
                   />
+                  </Card>
                 )}
-                {detail.invoice && (
+                {detail.invoice && can(user.role, "invoices.view") && (
                   <Card>
                     <Text style={s.title}>
                       Invoice {detail.invoice.invoiceNo}
                     </Text>
+                    <Button title="Simpan / bagikan PDF" disabled={busy} onPress={() => void act(async () => { await exportInvoicePdf(detail.invoice.id, detail.invoice.invoiceNo); })} />
+                    <NotificationToggle value={notifyInvoice} onChange={setNotifyInvoice} disabled={busy} label="Kirim WhatsApp invoice" />
+                    <Button title="Kirim invoice WhatsApp" disabled={busy || !notifyInvoice}
+                      onPress={() => confirm("Kirim invoice ini melalui WhatsApp?", () => void act(async () => {
+                        const result = await request(`/api/invoices/${detail.invoice.id}/send`, "POST", {});
+                        Alert.alert("Notifikasi invoice", notificationFeedback(result.notification, true));
+                      }))} />
                     <Button
                       title="Bagikan ringkasan"
                       onPress={() =>
@@ -468,6 +524,7 @@ function Main() {
                         icon="wallet"
                       />
                     ))}
+                    <NotificationToggle value={notifyPayment} onChange={setNotifyPayment} disabled={busy} label="Kirim WhatsApp konfirmasi pembayaran" />
                     <Button
                       primary
                       title="Konfirmasi pembayaran"
@@ -484,13 +541,13 @@ function Main() {
                             void act(async () => {
                               const result = await writeOnce(
                                 `/api/orders/${detail.id}/payments`,
-                                { amount: Number(paid), method },
+                                { amount: Number(paid), method, sendNotification: notifyPayment },
                               );
                               setDetail(result.order);
                               setPaid("0");
                               Alert.alert(
                                 "Berhasil",
-                                "Pembayaran berhasil dicatat",
+                                "Pembayaran berhasil dicatat" + notificationFeedback(result.notification, notifyPayment),
                               );
                             }),
                         )
@@ -498,36 +555,35 @@ function Main() {
                     />
                   </Card>
                 )}
-                {can(user.role, "orders.status") && (
+                {can(user.role, "orders.status") && allowedStatuses.length > 0 && (
                   <Card>
                     <Text style={s.title}>Ubah status</Text>
-                    {ORDER_STATUSES.filter(
-                      (st) =>
-                        st !== "CANCELLED" &&
-                        canTransition(detail.status, st, user.role),
-                    ).map((st) => (
+                    <Dropdown label="Status baru" value={nextStatus} options={allowedStatuses.map(st => ({value: st, label: ORDER_STATUS_LABELS[st]}))} onChange={setNextStatus} disabled={busy} />
+                    <Field label="Catatan perubahan status" value={statusNote} onChangeText={setStatusNote} />
+                    <NotificationToggle value={notifyStatus} onChange={setNotifyStatus} disabled={busy} label="Kirim WhatsApp perubahan status" />
+                    <Text style={s.muted}>WhatsApp mengikuti template status dan pengaturan notifikasi pada web.</Text>
                       <Button
-                        key={st}
-                        title={ORDER_STATUS_LABELS[st]}
-                        disabled={busy}
+                        primary
+                        title="Simpan status"
+                        disabled={busy || !allowedStatuses.some(st => st === nextStatus) || statusNote.length > 240}
                         onPress={() =>
                           confirm(
-                            `Ubah menjadi ${ORDER_STATUS_LABELS[st]}?`,
+                            `Ubah menjadi ${ORDER_STATUS_LABELS[nextStatus as keyof typeof ORDER_STATUS_LABELS]}?`,
                             () =>
                               void act(async () => {
-                                await request(
+                                const result = await request(
                                   `/api/orders/${detail.id}/status`,
                                   "PATCH",
-                                  { status: st, notify: false },
+                                  { status: nextStatus, note: statusNote.trim(), notify: notifyStatus },
                                 );
-                                setDetail(
-                                  await request("/api/orders/" + detail.id),
-                                );
+                                setDetail(result.order);
+                                setNextStatus("");
+                                setStatusNote("");
+                                Alert.alert("Status diperbarui", notifyStatus && !["READY", "DELIVERING", "COMPLETED"].includes(nextStatus) ? "Perubahan tersimpan. Status ini tidak memiliki template WhatsApp." : notificationFeedback(result.notification, notifyStatus) || "Perubahan tersimpan.");
                               }),
                           )
                         }
                       />
-                    ))}
                   </Card>
                 )}
               </>
@@ -574,47 +630,19 @@ function Main() {
                   )}
                   {step === 1 ? (
                     <>
-                      <Field
-                        label="Cari pelanggan"
-                        value={q}
-                        onChangeText={setQ}
-                      />
-                      {rows.map((row) => (
-                        <ChoiceRow
-                          key={row.id}
-                          title={row.name}
-                          subtitle={row.phone || "Tanpa telepon"}
-                          selected={customer?.id === row.id}
-                          icon="users"
-                          onPress={() => {
-                            setCustomer(row);
-                            setName(row.name);
-                            setPhone(row.phone || "");
-                          }}
-                        />
-                      ))}
-                      <Button
-                        title="Pelanggan baru"
-                        onPress={() => {
-                          setCustomer(null);
-                          setName("");
-                          setPhone("");
-                        }}
-                      />
-                      <Field
-                        label="Nama pelanggan"
-                        value={name}
-                        onChangeText={setName}
-                      />
-                      <Field
-                        label="Nomor telepon"
-                        value={phone}
-                        onChangeText={setPhone}
-                      />
+                      <CustomerPicker value={customer} mode={customerMode} disabled={busy}
+                        onModeChange={(mode) => { if (mode === customerMode) return; setCustomerMode(mode); setCustomer(null); setName(""); setPhone(""); }}
+                        onSelect={(row) => { setCustomer(row); setName(row.name); setPhone(row.phone || ""); }} />
+                      {customerMode === "new" && <Card>
+                        <Text style={s.label}>Pelanggan baru</Text>
+                        <Field label="Nama pelanggan" value={name} onChangeText={setName} />
+                        <Field label="Nomor WhatsApp / telepon" value={phone} onChangeText={setPhone} />
+                        <Text style={s.muted}>Pelanggan disimpan bersama pesanan saat transaksi dikonfirmasi.</Text>
+                      </Card>}
                       <Button
                         primary
                         title="Lanjut pilih layanan"
-                        disabled={name.trim().length < 2}
+                        disabled={busy || (customerMode === "existing" ? !customer : name.trim().length < 2 || name.trim().length > 120 || (!!phone.trim() && !/^[\d+()\-\s]{6,24}$/.test(phone.trim())))}
                         onPress={() => setStep(2)}
                       />
                     </>
@@ -691,6 +719,18 @@ function Main() {
                   ) : (
                     <>
                       <Card>
+                        <Text style={s.title}>Diskon</Text>
+                        <Dropdown label="Jenis diskon" value={discountType}
+                          options={[{value: "", label: "Tanpa diskon"}, {value: "PERCENT", label: "Persen (%)"}, {value: "FIXED", label: "Nominal (Rp)"}]}
+                          onChange={setDiscountType} disabled={busy} />
+                        {!!discountType && <>
+                          <Field label={discountType === "PERCENT" ? "Diskon (%)" : "Diskon (Rp)"} value={discountValue} onChangeText={setDiscountValue} numeric />
+                          <Field label="Alasan diskon" value={discountReason} onChangeText={setDiscountReason} />
+                          <Text style={s.muted}>Batas diskon dan persetujuan mengikuti aturan akun di server.</Text>
+                        </>}
+                        {!!discount.error && <Text accessibilityRole="alert" style={{color: c.error}}>{discount.error}</Text>}
+                      </Card>
+                      <Card>
                         <Text style={s.title}>{name}</Text>
                         {lines.map((l, i) => (
                           <Text key={i} style={s.body}>
@@ -700,6 +740,8 @@ function Main() {
                         <Text style={s.title}>
                           Estimasi {money(preview.total)}
                         </Text>
+                        <Text style={s.body}>Subtotal {money(preview.subtotal)}</Text>
+                        {preview.discountAmount > 0 && <Text style={s.body}>Diskon −{money(preview.discountAmount)}</Text>}
                         <Text style={s.muted}>
                           Jumlah akhir ditentukan server saat disimpan.
                         </Text>
@@ -721,17 +763,16 @@ function Main() {
                               icon="wallet"
                             />
                           ))}
+                          {Number(paid) > 0 && <NotificationToggle value={notifyAdvance} onChange={setNotifyAdvance} disabled={busy} label="Kirim WhatsApp konfirmasi uang muka" />}
                         </>
                       )}
-                      <Text style={s.muted}>
-                        Notifikasi WhatsApp tidak dikirim dari versi pengujian
-                        ini.
-                      </Text>
+                      <NotificationToggle value={notifyOrder} onChange={setNotifyOrder} disabled={busy} label="Kirim WhatsApp pesanan baru" />
                       <Button
                         primary
                         title="Simpan pesanan"
                         disabled={
                           busy ||
+                          !!discount.error ||
                           !Number.isInteger(Number(paid)) ||
                           Number(paid) < 0 ||
                           Number(paid) > preview.total
@@ -765,6 +806,10 @@ function Main() {
                         } as Record<string, string>
                       )[menu] || "Menu"}
                 </Text>
+                {menu === "/api/customers" && can(user.role, "customers.manage") && (
+                  addingCustomer ? <CustomerForm onCancel={() => setAddingCustomer(false)} onSaved={() => { setAddingCustomer(false); setQ(""); setPage(1); void act(load); }} />
+                    : <Button primary title="+ Tambah pelanggan" disabled={busy} onPress={() => setAddingCustomer(true)} />
+                )}
                 <Field
                   label="Cari"
                   value={q}
@@ -820,12 +865,14 @@ function Main() {
                       <Text style={s.body}>
                         {row.customer?.name ||
                           row.partner?.name ||
+                          row.customerName || row.partnerName ||
                           row.phone ||
                           ""}
                       </Text>
                       {row.total !== undefined && (
                         <Text style={s.body}>{money(row.total)}</Text>
                       )}
+                      {menu === "/api/invoices" && row.order && <Text style={s.body}>Total {money(row.order.total)} · Sisa {money(row.order.dueAmount)}</Text>}
                       {row.price !== undefined && (
                         <Text style={s.body}>
                           {money(row.price)}/{row.unit}
@@ -842,6 +889,10 @@ function Main() {
                           {(PAYMENT_STATUS_LABELS as any)[row.paymentStatus]}
                         </Text>
                       )}
+                      {menu === "/api/invoices" && can(user.role, "invoices.view") && <>
+                        <Button title="Simpan / bagikan PDF" disabled={busy} onPress={() => void act(async () => { await exportInvoicePdf(row.id, row.invoiceNo); })} />
+                        <Button title="Lihat pesanan invoice" disabled={busy || !row.order?.id} onPress={() => void openOrder(row.order.id)} />
+                      </>}
                       {row.orderNo && (
                         <Button
                           title="Lihat detail"
@@ -869,6 +920,7 @@ function Main() {
             ) : (
               <>
                 <Text style={s.title}>Ruang kerja.</Text>
+                <Text style={s.muted}>BunaLaundry App · Versi 2.1</Text>
                 <Text style={s.muted}>
                   Semua kebutuhan laundry, dalam satu tempat.
                 </Text>
@@ -912,6 +964,7 @@ function Main() {
                       () =>
                         void act(async () => {
                           await logout();
+                          resetDraft();
                           setUser(null);
                           setDetail(null);
                           setRows([]);
@@ -936,15 +989,16 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <Main />
+      <OpeningSplash />
     </SafeAreaProvider>
   );
 }
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: c.background },
   header: {
-    paddingHorizontal: 22,
-    paddingTop: 12,
-    paddingBottom: 14,
+    paddingHorizontal: 18,
+    paddingTop: 8,
+    paddingBottom: 10,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -958,40 +1012,40 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
   title: {
-    fontSize: 26,
+    fontSize: 23,
     fontWeight: "700",
     letterSpacing: -0.8,
     color: c.text,
     marginBottom: 8,
   },
-  label: { fontSize: 16, fontWeight: "600", color: c.text, marginBottom: 9 },
-  body: { fontSize: 16, color: c.text, lineHeight: 26, marginBottom: 6 },
-  muted: { fontSize: 16, color: c.muted, lineHeight: 24 },
-  content: { paddingHorizontal: 22, paddingTop: 8, gap: 14, paddingBottom: 30 },
+  label: { fontSize: 14, fontWeight: "600", color: c.text, marginBottom: 6 },
+  body: { fontSize: 15, color: c.text, lineHeight: 23, marginBottom: 4 },
+  muted: { fontSize: 14, color: c.muted, lineHeight: 21 },
+  content: { paddingHorizontal: 18, paddingTop: 6, gap: 12, paddingBottom: 24 },
   card: {
-    padding: 20,
+    padding: 14,
     backgroundColor: c.surface,
-    borderRadius: 22,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: c.border,
     gap: 10,
   },
   input: {
-    minHeight: 58,
-    fontSize: 18,
+    minHeight: 48,
+    fontSize: 16,
     color: c.text,
     backgroundColor: "#F7F9FB",
     borderWidth: 1,
     borderColor: c.border,
     borderRadius: 14,
-    padding: 16,
-    marginBottom: 12,
+    padding: 12,
+    marginBottom: 8,
   },
   button: {
-    minHeight: 56,
+    minHeight: 48,
     backgroundColor: "white",
-    borderRadius: 15,
-    padding: 16,
+    borderRadius: 12,
+    padding: 12,
     borderWidth: 1,
     borderColor: c.border,
     justifyContent: "center",
@@ -1000,7 +1054,7 @@ const s = StyleSheet.create({
   },
   primaryButton: { backgroundColor: c.primary, borderColor: c.primary },
   buttonText: {
-    fontSize: 17,
+    fontSize: 15,
     fontWeight: "600",
     color: c.primary,
     textAlign: "center",

@@ -83,7 +83,7 @@ export function QuantityInput({
 }) {
   return (
     <View style={{ gap: 10 }}>
-      <Text style={{ fontSize: 17, fontWeight: "600", color: c.text }}>
+      <Text style={{ fontSize: 15, fontWeight: "600", color: c.text }}>
         Jumlah / berat cucian
       </Text>
       <View
@@ -91,8 +91,8 @@ export function QuantityInput({
           backgroundColor: "white",
           borderWidth: 1,
           borderColor: c.border,
-          borderRadius: 20,
-          padding: 18,
+          borderRadius: 14,
+          padding: 12,
         }}
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
@@ -105,8 +105,8 @@ export function QuantityInput({
             placeholderTextColor="#A2AFBC"
             style={{
               flex: 1,
-              minHeight: 60,
-              fontSize: 36,
+              minHeight: 48,
+              fontSize: 30,
               fontWeight: "600",
               color: c.text,
               padding: 0,
@@ -208,7 +208,7 @@ export function ChoiceRow({
         {["washer", "wallet", "users"].includes(icon) ? (
           <MenuArt
             index={icon === "washer" ? 0 : icon === "wallet" ? 4 : 1}
-            size={42}
+            size={34}
           />
         ) : (
           <Icon name={icon} color={selected ? c.primary : c.muted} />
@@ -416,9 +416,9 @@ export function Home({
           onPress={onNew}
           style={{
             backgroundColor: c.primary,
-            borderRadius: 20,
-            minHeight: 68,
-            paddingHorizontal: 20,
+            borderRadius: 16,
+            minHeight: 54,
+            paddingHorizontal: 16,
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
@@ -429,7 +429,7 @@ export function Home({
             <Text
               style={{
                 color: "white",
-                fontSize: 19,
+                fontSize: 17,
                 fontWeight: "700",
                 letterSpacing: -0.4,
               }}
@@ -528,9 +528,9 @@ export function Home({
               key={x.title}
               accessibilityRole="button"
               onPress={x.onPress}
-              style={{ flex: 1, alignItems: "center", gap: 8, minHeight: 100 }}
+              style={{ flex: 1, alignItems: "center", gap: 6, minHeight: 84 }}
             >
-              <MenuArt index={x.artIndex} size={66} />
+              <MenuArt index={x.artIndex} size={52} />
               <Text style={{ fontSize: 15, fontWeight: "600", color: c.text }}>
                 {x.title}
               </Text>
@@ -577,7 +577,7 @@ export function MenuRow({
           <Icon name={icon} color={c.primary} />
         </View>
       ) : (
-        <MenuArt index={artIndex} size={64} />
+        <MenuArt index={artIndex} size={48} />
       )}
 
       <Text style={[u.choiceTitle, { flex: 1 }]}>{title}</Text>
@@ -619,7 +619,7 @@ export function BottomBar({
           </View>
           <Text
             style={{
-              fontSize: 14,
+              fontSize: 12,
               fontWeight: tab === title ? "700" : "500",
               color: tab === title ? "white" : "#B8C3D4",
             }}
@@ -683,28 +683,28 @@ const baseStyles = StyleSheet.create({
   choice: {
     flexDirection: "row",
     alignItems: "center",
-    padding: 16,
-    borderRadius: 16,
+    padding: 10,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: c.border,
     backgroundColor: "white",
-    gap: 12,
-    minHeight: 76,
-    marginBottom: 8,
+    gap: 10,
+    minHeight: 58,
+    marginBottom: 4,
   },
   choiceIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 13,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
     backgroundColor: c.light,
     alignItems: "center",
     justifyContent: "center",
   },
   choiceTitle: {
-    fontSize: 17,
+    fontSize: 15,
     fontWeight: "600",
     color: c.text,
-    lineHeight: 24,
+    lineHeight: 21,
   },
   radio: {
     width: 22,
@@ -717,8 +717,8 @@ const baseStyles = StyleSheet.create({
   },
   chip: {
     minHeight: 48,
-    borderRadius: 24,
-    paddingHorizontal: 19,
+    borderRadius: 18,
+    paddingHorizontal: 14,
     justifyContent: "center",
     backgroundColor: "white",
     borderWidth: 1,
@@ -727,8 +727,8 @@ const baseStyles = StyleSheet.create({
   },
   chipSelected: { backgroundColor: c.text, borderColor: c.text },
   chipText: { fontSize: 15, fontWeight: "600", color: c.muted },
-  steps: { flexDirection: "row", paddingVertical: 12 },
-  step: { flex: 1, alignItems: "center", gap: 10 },
+  steps: { flexDirection: "row", paddingVertical: 8 },
+  step: { flex: 1, alignItems: "center", gap: 6 },
   stepLine: {
     position: "absolute",
     height: 2,
@@ -745,11 +745,11 @@ const baseStyles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  navItem: { flex: 1, minHeight: 65, alignItems: "center", gap: 3 },
+  navItem: { flex: 1, minHeight: 52, alignItems: "center", gap: 3 },
   navIcon: {
-    width: 54,
-    height: 34,
-    borderRadius: 18,
+    width: 48,
+    height: 30,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -769,11 +769,11 @@ const u = StyleSheet.create({
     backgroundColor: "transparent",
     borderBottomWidth: 1,
     borderColor: c.border,
-    paddingVertical: 18,
-    gap: 10,
+    paddingVertical: 14,
+    gap: 8,
   },
   customer: {
-    fontSize: 23,
+    fontSize: 21,
     fontWeight: "700",
     color: c.text,
     letterSpacing: -0.8,
@@ -795,7 +795,7 @@ const u = StyleSheet.create({
     borderColor: c.border,
   },
   sectionTitle: {
-    fontSize: 23,
+    fontSize: 21,
     fontWeight: "800",
     letterSpacing: -0.8,
     color: c.text,
@@ -806,15 +806,15 @@ const u = StyleSheet.create({
     borderRadius: 28,
     marginHorizontal: 14,
     marginBottom: 8,
-    paddingTop: 10,
+    paddingTop: 6,
     paddingBottom: 6,
   },
   menuRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 14,
-    paddingVertical: 14,
-    minHeight: 76,
+    gap: 12,
+    paddingVertical: 8,
+    minHeight: 64,
     borderBottomWidth: 1,
     borderColor: c.border,
   },

@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "BUNA Laundry",
+    "name": "BunaLaundry App",
     "slug": "buna-laundry-mobile",
-    "version": "0.2.0",
+    "version": "2.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -11,7 +11,7 @@
     },
     "android": {
       "package": "com.bunalaundry.operasional",
-      "versionCode": 3,
+      "versionCode": 4,
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.png",
         "backgroundColor": "#FFFFFF"
@@ -27,10 +27,10 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/icon.png",
-          "imageWidth": 200,
+          "image": "./assets/opening/buna-logo.png",
+          "imageWidth": 190,
           "resizeMode": "contain",
-          "backgroundColor": "#F7FAFF"
+          "backgroundColor": "#FFFFFF"
         }
       ]
     ],

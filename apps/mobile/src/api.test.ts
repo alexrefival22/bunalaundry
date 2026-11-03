@@ -105,4 +105,37 @@ describe("mobile transport", () => {
     );
     expect(fetcher).not.toHaveBeenCalled();
   });
+  it.each([400, 422, 403])("unlocks a definitively rejected %i write and allows corrected submission", async (status) => {
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        error: { message: "Data tidak valid", details: { fieldErrors: { discountValue: ["Diskon melebihi batas"] } } },
+      }), { status }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { id: "corrected" } })));
+    vi.stubGlobal("fetch", fetcher);
+    await expect(writeOnce("/api/orders", {})).rejects.toThrow("discountValue: Diskon melebihi batas");
+    expect(store.has("pending-write")).toBe(false);
+    await expect(writeOnce("/api/orders", {})).resolves.toEqual({ id: "corrected" });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+  it.each([500, 503, 408])("keeps ambiguous %i responses fenced", async (status) => {
+    const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: { message: "Tidak selesai" } }), { status }));
+    vi.stubGlobal("fetch", fetcher);
+    await expect(writeOnce("/api/orders", {})).rejects.toThrow("Tidak selesai");
+    expect(store.has("pending-write")).toBe(true);
+    await expect(writeOnce("/api/orders", {})).rejects.toThrow("belum dipastikan");
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
+  it("keeps HTML client errors fenced because no API rejection was confirmed", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("<html>Proxy failure</html>", { status: 400 })));
+    await expect(writeOnce("/api/orders", {})).rejects.toThrow("Server belum");
+    expect(store.has("pending-write")).toBe(true);
+  });
+  it("never removes a pre-existing fence while rejecting a new write", async () => {
+    store.set("pending-write", "previous uncertain transaction");
+    const fetcher = vi.fn();
+    vi.stubGlobal("fetch", fetcher);
+    await expect(writeOnce("/api/orders", {})).rejects.toThrow("belum dipastikan");
+    expect(store.get("pending-write")).toBe("previous uncertain transaction");
+    expect(fetcher).not.toHaveBeenCalled();
+  });
 });
