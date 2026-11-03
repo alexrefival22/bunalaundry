@@ -50,3 +50,11 @@ Intake, pengiriman, rekonsiliasi dan dokumen/riwayat bukan entri master yang dih
 ## Bukti yang tersedia saat penulisan
 
 Tes unit baru untuk kontrak dashboard, grafik pendapatan dan notifikasi pembayaran mitra telah dijalankan tanpa akses server: otorisasi, penggunaan nilai canonical, net negatif ketika refund lebih tinggi, referensi antar-angsuran, antrean gateway dalam transaksi, opt-out dan kegagalan notifikasi setelah commit. Hasil seluruh suite, pengujian fixture, staging, APK serta instalasi/update HP harus mengacu pada TEST-REPORT/BUILD-APK terbaru. Tidak ada klaim pengujian remote atau printer fisik dalam dokumen ini.
+
+## Hasil akhir 4 November 2026
+
+381 tes backend,64 tes mobile,TypeScript, Expo lint dan lint langsung App lulus. Staging lulus 51 pemeriksaan API; dua notifikasi QA seluruhnya SIMULATED; tidak ada perubahan produksi.
+
+APK BunaLaundry-App-2.2-staging-arm64-debug.apk, 85.221.862 byte. Package com.bunalaundry.operasional, BunaLaundry App, versionName 2.2.0/code 5, minSdk24/targetSdk36, arm64-v8a. apksigner verify lulus; fingerprint sertifikat SHA256 fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c sama dengan versi sebelumnya. Bundle tertanam 2.462.880 byte dan URL staging, logo asli assets_brand_android512.png tersedia. SHA256 APK F126F614089378D7CD6F6E59B130A99EF3D55720EE947D31F3F118844ED1F39E.
+
+Lihat TEST-REPORT untuk batas pengujian perangkat dan backup staging.

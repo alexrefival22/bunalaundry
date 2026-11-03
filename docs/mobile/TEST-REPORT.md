@@ -1,17 +1,23 @@
-# Hasil pengujian BunaLaundry App 2.1 — 3 November 2026
+# Hasil pengujian BunaLaundry App 2.2 â€” 4 November 2026
 
-Source aplikasi: 0f772e1b69e7f8e151e671aca6baf0bbbb46b483. Build APK: GitHub Actions 41639933963 sukses; artifact 13232213921.
+Source aplikasi: afae674b1779c137b1ec17de096a220490a23620. Versi 2.2.0/code 5, package com.bunalaundry.operasional. GitHub Actions 41702656884 sukses; artifact 13265403200 dari source afae674b1779c137b1ec17de096a220490a23620.
 
-APK BunaLaundry-App-2.1-staging-arm64-debug.apk: 85.008.724 byte; package com.bunalaundry.operasional; versionName 2.1.0 (tampilan 2.1), code 4; minSdk24/targetSdk36; arm64-v8a. apksigner verify lulus. Sertifikat SHA256 fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c sama dengan versi 0.1.0/0.2.0. Bundel 2.314.988 byte, alamat staging serta ilustrasi dan logo pembuka tertanam. SHA256 APK 0739A37D352E59936CF6FCB8447E6BCBCD15ECA31013190034EA08C9C49E1E78. Instalasi/update di HP belum diuji.
+APK BunaLaundry-App-2.2-staging-arm64-debug.apk, 85.221.862 byte. Package com.bunalaundry.operasional, BunaLaundry App, versionName 2.2.0/code 5, minSdk24/targetSdk36, arm64-v8a. apksigner verify lulus; fingerprint sertifikat SHA256 fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c sama dengan versi sebelumnya. Bundle tertanam 2.462.880 byte dan URL staging, logo asli assets_brand_android512.png tersedia. SHA256 APK F126F614089378D7CD6F6E59B130A99EF3D55720EE947D31F3F118844ED1F39E.
 
-## Bukti validasi
+- Backend: 381 tes / 31 suite lulus; TypeScript lulus.
+- Mobile: 64 tes / 9 suite lulus; TypeScript, Expo lint, lint langsung App.tsx tanpa warning dan diff-check lulus.
+- Bundel Hermes Android 2.2 berhasil sebelum penyempurnaan lifecycle daftar; build akhir CI memeriksa source terbaru. Dependency lokal dipulihkan setelah sesi terputus, lalu pemeriksaan dijalankan ulang.
+- Bootstrap sesi memakai cleanup; respons daftar lama ditolak berdasarkan generation dan kunci endpoint/query/page/filter/role. Aksi finansial tidak diubah oleh perbaikan lifecycle.
+- Fixture App asli di React Native Web: logo/header, dashboard pendapatan, tambah mitra, intake dengan jumlah10 dan berat6.25kg, aksi PDF, prefill intake ke Kasir dan bayar lunas40000 diuji. Mengubah nominal menjadi10000 mematikan pilihan lunas. Fixture tidak menghubungi API nyata; ini bukan pengujian perangkat Android.
 
-360 tes backend dan 29 mobile lulus; TypeScript backend/mobile dan lint mobile lulus. Bundel Hermes Android berhasil memuat 29 aset. App asli diuji melalui fixture React Native Web tanpa jaringan eksternal: form pelanggan, tambah pelanggan Menu, diskon, payload checklist terpisah, dropdown status dan aksi PDF. Ini bukan pengujian HP.
+## Staging
 
-Hanya staging yang diperbarui. Backup terakhir: /home/bunalaun/buna-staging-backups/mobile-2.1-2026-11-03T12-55-55-592Z. Lima source backend diperiksa hash-nya sebelum diganti. Percobaan build pertama menemukan salinan file sementara ikut diperiksa TypeScript; source/build dipulihkan, paket dipindahkan keluar root aplikasi, lalu build ulang lulus. Tidak ada migrasi/reset/seed atau perubahan produksi.
+Sepuluh file backend dipasang hanya ke /home/bunalaun/buna-staging setelah verifikasi baseline LF/CRLF, database terpisah dan backup seluruh source/build. Backup: /home/bunalaun/buna-staging-backups/mobile-2.2-2026-11-03T19-15-03-211Z-D8j1Rf. Build Next/Prisma generate dan aset standalone lulus; hanya staging direstart. Tidak ada migrasi/reset/seed atau perubahan produksi.
 
-Guard QA menemukan whatsapp.simulate staging belum aktif; diaktifkan hanya pada database staging sebelum membuat data QA. Lima log notifikasi dari pengujian semuanya SIMULATED: uang muka, pesanan, pembayaran, READY dan invoice. Pengujian checkbox nonaktif untuk pesanan/pembayaran/status/invoice menghasilkan notification null. Tes pelanggan, pencarian lima baris, diskon persen/nominal, validasi diskon salah dan PDF asli lulus. Dua pesanan QA beserta pelanggan/invoice ditandai QA MOBILE 2.1 dan dipertahankan untuk review; ID ada pada laporan staging lokal. Beranda staging dan produksi tetap HTTP 200.
+QA HTTP staging lulus: katalog tanpa login401 dan respons hanya berisi default harga/biaya yang aman; tambah/ubah/nonaktif/aktif layanan dan mitra; hapus hanya layanan QA yang belum dipakai; perlindungan hapus layanan bersejarah; intake lengkap, filter/pagination, mulai diproses, pengiriman parsial, rekonsiliasi beserta berat sisa, PDF asli, prefill pesanan dan edit yang mempertahankan berat/kategori; invoice mitra, PDF, pembayaran penuh dan alokasi saldo pesanan; checklist notifikasi aktif/nonaktif; statistik dashboard cocok dengan agregat pembayaran/refund di database.
 
-## Batas pengujian
+Dua log notifikasi yang diminta seluruhnya SIMULATED: PARTNER_PAYMENT_RECEIVED dan PARTNER_INVOICE. Data QA MOBILE2.2 dipertahankan untuk review; ID/checkpoint ada pada laporan staging lokal. Beranda staging dan produksi tetap HTTP200.
 
-Instalasi/update di HP, cookie native, animasi/keyboard/back/font besar, share sheet PDF, semua role non-owner dan rekonsiliasi transaksi tidak pasti belum diuji pada perangkat. Ini APK internal staging. Paritas fitur lain serta temuan backend lama pada audit masih perlu diselesaikan sebelum rilis produksi.
+## Batas bukti
+
+Pemasangan/update di HP, cookie native, dialog simpan/cetak, printer fisik, keyboard/back/font scaling serta E2E semua role belum diuji di perangkat. Operasi master mengikuti izin dan batas web: mitra/karyawan dinonaktifkan, pengeluaran hanya tambah/hapus, audit dan jejak finansial tidak diedit/dihapus bebas. Fitur khusus printer Bluetooth/scan/push dan temuan keamanan/paritas lain pada audit lama tetap perlu ditangani sebelum produksi. APK untuk pengujian staging internal.

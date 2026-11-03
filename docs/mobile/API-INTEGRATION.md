@@ -2420,3 +2420,13 @@ export async function POST(request: Request) {
 }
 
 ```
+
+## Pembaruan 2.2
+
+GET /api/dashboard menggunakan dashboardStats dan laporan bulan berjalan dari server; report hanya tersedia untuk reports.view. GET /api/mobile/catalog (orders.create) mengembalikan partner aman, default tax/pickup/delivery serta harga per serviceId; token provider tidak ikut dikirim. GET /api/partner-ops/summary memakai perhitungan operasional web. Tidak ada migration.
+
+Master data mobile memakai endpoint CRUD web yang sudah ada. Harga khusus mitra dibaca melalui katalog; endpoint pengelolaan harga khusus tidak tersedia. Operasi intake/dispatch/adjustment dan PDF asli memakai endpoint partner-ops. Berat item dipertahankan saat pricing pesanan melalui weightKg.
+
+Invoice mitra menerima sendNotification (defaulttrue demi kompatibilitas web), pembayaran mitra menerima sendNotification (defaultfalse). Event PARTNER_PAYMENT_RECEIVED memakai referensi kuitansi alokasi dan deduplikasi per invoice/reference. Gateway diantrekan dalam transaksi; kegagalan notifikasi setelah commit tidak mengubah pembayaran menjadi gagal.
+
+Print memakai PDF terautentikasi yang diunduh ke cache privat lalu dialog cetak Android. API tidak menerima URL arbitrary; unduhan menolak redirect, mengecek MIME/header, serta menghapus sesi pada401. Dialog/printer native tetap perlu diuji di HP.

@@ -1,6 +1,6 @@
 # Build dan instalasi Android
 
-Source: `apps/mobile`. Nama BunaLaundry App, package `com.bunalaundry.operasional`, versi terbaru 2.1.0/code 4. Ikon menggunakan logo SVG repo yang dirender PNG; tidak menggunakan ikon bawaan Expo.
+Source: `apps/mobile`. Nama BunaLaundry App, package `com.bunalaundry.operasional`, versi terbaru 2.2.0/code 5. Ikon menggunakan logo SVG repo yang dirender PNG; tidak menggunakan ikon bawaan Expo.
 
 ## Pengujian lokal
 
@@ -41,3 +41,11 @@ GitHub Actions run 41633242963 sukses dari source UI ee67546f938cdb5be29600618ef
 
 Riwayat versi sebelumnya:
 GitHub Actions run 41625098312 sukses. APK debug internal 0.1.0/code 1 untuk Android arm64, min Android 7 (API 24), tersedia sebagai BUNA-Laundry-0.1.0-staging-arm64-debug.apk. Signature debug terverifikasi; JS bundle sudah tertanam; server bawaan staging.bunalaundry.com. Buka APK di HP untuk memasang, atau adb install; pengujian pemasangan belum dilakukan. Release keystore belum tersedia.
+
+## APK terbaru 2.2
+
+Run 41702656884 sukses, artifact 13265403200, source afae674b1779c137b1ec17de096a220490a23620.
+
+APK BunaLaundry-App-2.2-staging-arm64-debug.apk, 85.221.862 byte. Package com.bunalaundry.operasional, BunaLaundry App, versionName 2.2.0/code 5, minSdk24/targetSdk36, arm64-v8a. apksigner verify lulus; fingerprint sertifikat SHA256 fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c sama dengan versi sebelumnya. Bundle tertanam 2.462.880 byte dan URL staging, logo asli assets_brand_android512.png tersedia. SHA256 APK F126F614089378D7CD6F6E59B130A99EF3D55720EE947D31F3F118844ED1F39E.
+
+Instalasi/update, print/share sheet dan printer fisik belum diuji di HP.

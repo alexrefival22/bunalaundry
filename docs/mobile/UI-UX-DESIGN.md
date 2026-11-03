@@ -35,3 +35,11 @@ Invoice dapat diekspor sebagai PDF canonical dari endpoint web yang sama. Mobile
 360 tes backend dan 29 mobile lulus; bundel Android berhasil. App aktual dirender dalam fixture React Native Web dengan mock API, bukan layar mockup terpisah. Diuji: Pelanggan baru tetap aktif setelah ketukan kedua; checkout diskon 10% Rp35.000 menjadi Rp31.500 dengan payload notifikasi pesanan false/uang muka true; pilihan status READY; penerbitan invoice dan unduhan PDF mock; serta POST tambah pelanggan dari Menu. Data fixture dan adapter review berada di work/ di luar APK.
 
 Pratinjau browser tidak membuktikan perilaku Android native. Instalasi/update, animasi nyata, tombol back, keyboard, font besar, safe area, cookie sesi, unduhan/share sheet PDF, role lain dan transaksi E2E masih perlu dicoba di perangkat. Backend staging dan tes transaksi HTTP 2.1 lulus; hasil deployment dan APK dicatat pada TEST-REPORT/BUILD-APK. Tidak ada klaim produksi siap.
+
+## Pembaruan 2.2
+
+Header memakai logo android512 asli dari ZIP pengguna dan teks BunaLaundry App. Beranda diganti menjadi statistik pendapatan berbasis pembayaran, refund, piutang, grafik dan rincian canonical dashboard web. Semua contoh browser berlabel Data contoh.
+
+Form/master data memakai baris ringkas, font isi14 dan kontrol minimal48dp. Menu menyediakan create/edit/delete atau deactivate sesuai endpoint/izin web; data keuangan/audit tidak dibuat CRUD bebas. Intake memiliki3tab, picker/filter/pagination, detail collapsible, PDF dan prefill Kasir yang mempertahankan jumlah, kategori dan berat. Checkbox lunas mengisi due/total dan nonaktif ketika nominal diedit manual.
+
+Pratinjau App asli sudah menguji tambah mitra, intake, PDFmock, prefill dan autofill lunas. Server staging lulus51 pemeriksaan integrasi. Ini belum membuktikan instalasi, keyboard, font besar, print/share sheet atau printer fisik pada perangkat Android.
