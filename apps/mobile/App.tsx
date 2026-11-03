@@ -25,7 +25,7 @@ import {
   MenuRow,
 } from "./src/components/OperationalUI";
 import { router, useLocalSearchParams } from "expo-router";
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   Text,
   View,
@@ -134,12 +134,13 @@ function Main() {
   const [menu, setMenu] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  const [rows, setRows] = useState<any[]>([]),
+  const [storedRows, setRows] = useState<any[]>([]),
     [page, setPage] = useState(1),
     [pages, setPages] = useState(1),
     [q, setQ] = useState(""),
     [filter, setFilter] = useState(""),
     [detail, setDetail] = useState<any>(null);
+  const [rowsKey, setRowsKey] = useState("");
   const [step, setStep] = useState(1),
     [customer, setCustomer] = useState<any>(null),
     [name, setName] = useState(""),
@@ -198,18 +199,21 @@ function Main() {
       guard.current = false;
     }
   }
-  async function identity() {
+  async function identity(isActive: () => boolean = () => true) {
     const u = await request<User>("/api/auth/me");
+    if (!isActive()) return;
     if (u.role === "PARTNER") {
       await logout();
       throw new Error(
         "Aplikasi ini untuk staf internal. Gunakan portal mitra.",
       );
     }
-    setUser(u);
+    if (isActive()) setUser(u);
   }
   useEffect(() => {
+    let active = true;
     onExpired(() => {
+      if (!active) return;
       setUser(null);
       setDetail(null);
       setRows([]);
@@ -220,7 +224,20 @@ function Main() {
       setPhone("");
       setPassword("");
     });
-    act(identity).finally(() => setBoot(false));
+    const timer = setTimeout(() => {
+      void identity(() => active)
+        .catch((reason: unknown) => {
+          if (active) setError(reason instanceof Error ? reason.message : "Sesi belum dapat diperiksa.");
+        })
+        .finally(() => {
+          if (active) setBoot(false);
+        });
+    }, 0);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      onExpired(() => {});
+    };
   }, []);
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
@@ -248,7 +265,12 @@ function Main() {
       : tab === "Beranda" || tab === "Pesanan"
         ? "/api/orders"
         : menu;
-  async function load() {
+  const expectedRowsKey = JSON.stringify([endpoint, page, q, filter, user?.role]);
+  const rows = rowsKey === expectedRowsKey ? storedRows : [];
+  const invalidateLoad = useCallback(() => {
+    generation.current += 1;
+  }, []);
+  const load = useCallback(async () => {
     if (!user || !endpoint) return;
     const id = ++generation.current;
     try {
@@ -258,19 +280,21 @@ function Main() {
       );
       if (id !== generation.current) return;
       setRows(data.rows || (Array.isArray(data) ? data : []));
+      setRowsKey(expectedRowsKey);
       setPages(data.pageCount || Math.max(1, Math.ceil((data.total || 0) / (data.pageSize || 10))));
     } catch (e) {
       if (id === generation.current) setError((e as Error).message);
     }
-  }
+  }, [user, endpoint, page, q, filter, expectedRowsKey]);
   useEffect(() => {
-    setRows([]);
-    const t = setTimeout(load, 300);
+    const t = setTimeout(() => {
+      void load();
+    }, 300);
     return () => {
       clearTimeout(t);
-      generation.current++;
+      invalidateLoad();
     };
-  }, [user, endpoint, page, q, filter]);
+  }, [load, invalidateLoad]);
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "active" && user)
@@ -280,7 +304,7 @@ function Main() {
         });
     });
     return () => sub.remove();
-  }, [user, endpoint, page, q, filter]);
+  }, [user, load]);
   const basePreview = computeOrderTotals({ items: lines, ...catalog?.defaults });
   const discount = checkoutDiscount(discountType, discountValue, discountReason, basePreview.subtotal);
   const preview = computeOrderTotals({ items: lines, ...catalog?.defaults, discount: discount.value });
