@@ -9,3 +9,6 @@ Pengguna sudah mengonfirmasi database staging terpisah dan WhatsApp staging mema
 Uji login valid/invalid, session expiry, logout/revocation, permission setiap role, transaksi retail dan pembayaran parsial, invoice/status, pencarian, jaringan putus saat submit. Bandingkan data dari website staging dan aplikasi. Jangan mengaktifkan produksi hanya karena build APK berhasil.
 
 Rollback endpoint: hapus route tambahan atau kembali commit staging sebelumnya, build ulang dan restart staging. Tidak ada schema atau data yang perlu dihapus.
+
+## Sudah diterapkan
+Pada 3 November 2026 endpoint sesi telah terpasang melalui build/restart staging via SSH. Uji login owner, identitas, order read, logout dan revocation lulus. Akses hosting sudah tersedia; tidak perlu mengulang langkah upload/build di atas untuk endpoint ini. Database produksi tidak diubah.

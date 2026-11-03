@@ -29,3 +29,6 @@ Belum ada keystore release. Jangan memakai debug key sebagai identitas rilis. Bu
 Salin APK ke HP, izinkan pemasangan dari sumber aplikasi pengirim, lalu pasang. Atau gunakan `adb install app-debug.apk`. Pembaruan: naikkan versionCode/version, build dengan package dan signing key yang sama, pasang dengan `adb install -r`. Mengganti key memerlukan uninstall dan menghapus sesi lokal; jangan melakukannya saat ada hasil transaksi yang belum dipastikan.
 
 File APK belum boleh disebut tersedia sampai build benar-benar menghasilkan file dan diverifikasi. Pengujian transaksi wajib staging dengan WhatsApp mock/simulasi.
+
+## Artefak yang tersedia
+GitHub Actions run 41625098312 sukses. APK debug internal 0.1.0/code 1 untuk Android arm64, min Android 7 (API 24), tersedia sebagai BUNA-Laundry-0.1.0-staging-arm64-debug.apk. Signature debug terverifikasi; JS bundle sudah tertanam; server bawaan staging.bunalaundry.com. Buka APK di HP untuk memasang, atau adb install; pengujian pemasangan belum dilakukan. Release keystore belum tersedia.

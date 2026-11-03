@@ -1,6 +1,6 @@
 # Kontrak API dari kode
 
-Sumber: main 56b22274d3f07700c52a355a2a424bc8d4067f64. Endpoint me baru belum dideploy.
+Sumber: main 56b22274d3f07700c52a355a2a424bc8d4067f64. Endpoint me sudah dideploy dan diuji pada staging tanggal 3 November 2026; produksi tidak diubah.
 
 Semua JSON standar memakai `{data}` atau `{error:{message,details}}`; PDF/upload merupakan pengecualian. Sesi cookie buna_session, TTL 7 hari, server memeriksa pengguna aktif dan permission setiap request. Origin guard tetap dipertahankan. Android menyimpan cookie di SecureStore dan mengirim Cookie secara eksplisit. Perilaku Set-Cookie harus diuji di perangkat.
 
