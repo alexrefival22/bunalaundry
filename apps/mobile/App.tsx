@@ -1,3 +1,15 @@
+import {
+  Brand,
+  QuantityInput,
+  Icon,
+  Home,
+  BottomBar,
+  ChoiceRow,
+  Chip,
+  Steps,
+  OrderCard,
+  MenuRow,
+} from "./src/components/OperationalUI";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useState, useEffect, useRef } from "react";
 import {
@@ -31,18 +43,25 @@ const Button = ({
   title,
   onPress,
   disabled = false,
+  primary = false,
 }: {
   title: string;
   onPress: () => void;
   disabled?: boolean;
+  primary?: boolean;
 }) => (
   <Pressable
     accessibilityRole="button"
     disabled={disabled}
     onPress={onPress}
-    style={[s.button, disabled && { opacity: 0.45 }]}
+    style={({ pressed }) => [
+      s.button,
+      primary && s.primaryButton,
+      pressed && { opacity: 0.78 },
+      disabled && { opacity: 0.4 },
+    ]}
   >
-    <Text style={s.buttonText}>{title}</Text>
+    <Text style={[s.buttonText, primary && { color: "white" }]}>{title}</Text>
   </Pressable>
 );
 const Field = ({
@@ -121,6 +140,10 @@ function Main() {
     [notes, setNotes] = useState(""),
     [paid, setPaid] = useState("0"),
     [method, setMethod] = useState("CASH");
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [tab, menu, step, detail?.id]);
   const guard = useRef(false),
     generation = useRef(0);
   async function act(fn: () => Promise<void>) {
@@ -282,14 +305,24 @@ function Main() {
       <StatusBar style="dark" />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <View style={s.header}>
-          <Text style={s.brand}>BUNA Laundry</Text>
-          <Text style={s.muted}>
-            {user
-              ? `${user.name} • ${user.role}`
-              : "Operasional laundry, lebih mudah"}
-          </Text>
+          <Brand />
+          {user && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Buka menu akun"
+              onPress={() => nav("Menu")}
+              style={s.avatar}
+            >
+              <Text
+                style={{ color: c.primary, fontSize: 18, fontWeight: "700" }}
+              >
+                {user.name.slice(0, 1).toUpperCase()}
+              </Text>
+            </Pressable>
+          )}
         </View>
         <ScrollView
+          ref={scrollRef}
           contentContainerStyle={s.content}
           keyboardShouldPersistTaps="handled"
         >
@@ -316,7 +349,17 @@ function Main() {
           )}
           {!user ? (
             <Card>
-              <Text style={s.title}>Selamat datang</Text>
+              <View style={s.loginIntro}>
+                <View style={s.loginMark}>
+                  <Icon name="washer" size={48} color={c.primary} />
+                </View>
+                <Text style={s.loginTitle}>
+                  {"Hari yang rapi,\ndimulai di sini."}
+                </Text>
+                <Text style={s.muted}>
+                  Masuk untuk mengelola pekerjaan laundry Anda.
+                </Text>
+              </View>
               <Field label="Email" value={email} onChangeText={setEmail} />
               <Field
                 label="Kata sandi"
@@ -325,6 +368,7 @@ function Main() {
                 secureTextEntry
               />
               <Button
+                primary
                 title="Masuk"
                 disabled={busy || !email || !password}
                 onPress={() =>
@@ -414,13 +458,16 @@ function Main() {
                     numeric
                   />
                   {PAYMENT_METHODS.map((m) => (
-                    <Button
+                    <ChoiceRow
                       key={m.value}
-                      title={(method === m.value ? "✓ " : "") + m.label}
+                      title={m.label}
+                      selected={method === m.value}
                       onPress={() => setMethod(m.value)}
+                      icon="wallet"
                     />
                   ))}
                   <Button
+                    primary
                     title="Konfirmasi pembayaran"
                     disabled={
                       busy ||
@@ -483,45 +530,24 @@ function Main() {
               )}
             </>
           ) : tab === "Beranda" ? (
-            <>
-              <Text style={s.title}>Selamat bekerja, {user.name}</Text>
-              <Text style={s.muted}>
-                {new Date().toLocaleDateString("id-ID", {
-                  weekday: "long",
-                  day: "numeric",
-                  month: "long",
-                  year: "numeric",
-                })}
-              </Text>
-              {can(user.role, "orders.create") && (
-                <Button
-                  title="＋ Transaksi Baru"
-                  onPress={() => nav("Kasir")}
-                />
-              )}
-              <Card>
-                <Text style={s.title}>Ringkasan operasional</Text>
-                {summary ? (
-                  <>
-                    <Text style={s.body}>Masuk hari ini: {summary.today}</Text>
-                    <Text style={s.body}>Pesanan aktif: {summary.active}</Text>
-                    <Text style={s.body}>Siap diambil: {summary.ready}</Text>
-                  </>
-                ) : (
-                  <Text style={s.body}>Ringkasan belum tersedia</Text>
-                )}
-              </Card>
-              <Button title="Cari Pesanan" onPress={() => nav("Pesanan")} />
-              <Button title="Segarkan data" onPress={() => void act(load)} />
-            </>
+            <Home
+              name={user.name}
+              summary={summary}
+              orders={rows}
+              canCreate={can(user.role, "orders.create")}
+              onNew={() => nav("Kasir")}
+              onOrders={(f) => {
+                nav("Pesanan");
+                setFilter(f || "");
+              }}
+              onOpen={(id) => void openOrder(id)}
+              onRefresh={() => void act(load)}
+            />
           ) : tab === "Kasir" ? (
             can(user.role, "orders.create") ? (
               <>
                 <Text style={s.title}>Transaksi baru</Text>
-                <Text style={s.label}>
-                  Langkah {step} dari 3 ·{" "}
-                  {["Pelanggan", "Layanan", "Pembayaran"][step - 1]}
-                </Text>
+                <Steps step={step} />
                 {step > 1 && (
                   <Button
                     title="‹ Langkah sebelumnya"
@@ -565,6 +591,7 @@ function Main() {
                       onChangeText={setPhone}
                     />
                     <Button
+                      primary
                       title="Lanjut pilih layanan"
                       disabled={name.trim().length < 2}
                       onPress={() => setStep(2)}
@@ -572,20 +599,26 @@ function Main() {
                   </>
                 ) : step === 2 ? (
                   <>
+                    <Text style={s.muted}>
+                      Pilih layanan yang dibutuhkan pelanggan.
+                    </Text>
                     {services.map((service) => (
-                      <Button
+                      <ChoiceRow
                         key={service.id}
-                        title={`${selected?.id === service.id ? "✓ " : ""}${service.name} · ${money(service.price)}/${service.unit}`}
+                        title={service.name}
+                        subtitle={`${money(service.price)} / ${service.unit}`}
+                        selected={selected?.id === service.id}
+                        icon="washer"
                         onPress={() => setSelected(service)}
                       />
                     ))}
-                    <Field
-                      label={`Jumlah / berat ${selected?.unit || ""}`}
+                    <QuantityInput
+                      unit={selected?.unit || "KG"}
                       value={qty}
                       onChangeText={setQty}
-                      numeric
                     />
                     <Button
+                      primary
                       title="Tambah layanan"
                       disabled={
                         !selected ||
@@ -628,6 +661,7 @@ function Main() {
                       onChangeText={setNotes}
                     />
                     <Button
+                      primary
                       title="Lanjut pembayaran"
                       disabled={!lines.length}
                       onPress={() => setStep(3)}
@@ -658,10 +692,12 @@ function Main() {
                           numeric
                         />
                         {PAYMENT_METHODS.map((m) => (
-                          <Button
+                          <ChoiceRow
                             key={m.value}
-                            title={(method === m.value ? "✓ " : "") + m.label}
+                            title={m.label}
+                            selected={method === m.value}
                             onPress={() => setMethod(m.value)}
+                            icon="wallet"
                           />
                         ))}
                       </>
@@ -671,6 +707,7 @@ function Main() {
                       ini.
                     </Text>
                     <Button
+                      primary
                       title="Simpan pesanan"
                       disabled={
                         busy ||
@@ -691,7 +728,21 @@ function Main() {
           ) : tab === "Pesanan" || menu ? (
             <>
               <Text style={s.title}>
-                {tab === "Pesanan" ? "Pesanan" : menu.replace("/api/", "")}
+                {tab === "Pesanan"
+                  ? "Pesanan"
+                  : (
+                      {
+                        "/api/customers": "Pelanggan",
+                        "/api/services": "Layanan & harga",
+                        "/api/partners": "Mitra",
+                        "/api/invoices": "Invoice",
+                        "/api/payments": "Pembayaran",
+                        "/api/expenses": "Pengeluaran",
+                        "/api/targets": "Target",
+                        "/api/users": "Karyawan",
+                        "/api/audit": "Riwayat aktivitas",
+                      } as Record<string, string>
+                    )[menu] || "Menu"}
               </Text>
               <Field
                 label="Cari"
@@ -709,9 +760,10 @@ function Main() {
                     ["READY", "Siap diambil"],
                     ["unpaid", "Belum lunas"],
                   ].map(([v, l]) => (
-                    <Button
+                    <Chip
                       key={v}
-                      title={(filter === v ? "✓ " : "") + l}
+                      selected={filter === v}
+                      label={l}
                       onPress={() => {
                         setFilter(v);
                         setPage(1);
@@ -725,45 +777,56 @@ function Main() {
                   <Text style={s.body}>Belum ada data untuk ditampilkan.</Text>
                 </Card>
               )}
-              {rows.map((row) => (
-                <Card key={row.id}>
-                  <Text style={s.title}>
-                    {row.orderNo ||
-                      row.name ||
-                      row.invoiceNo ||
-                      row.receiptNo ||
-                      row.description ||
-                      row.action}
-                  </Text>
-                  <Text style={s.body}>
-                    {row.customer?.name || row.partner?.name || row.phone || ""}
-                  </Text>
-                  {row.total !== undefined && (
-                    <Text style={s.body}>{money(row.total)}</Text>
-                  )}
-                  {row.price !== undefined && (
-                    <Text style={s.body}>
-                      {money(row.price)}/{row.unit}
+              {rows.map((row) =>
+                row.orderNo ? (
+                  <OrderCard
+                    key={row.id}
+                    order={row}
+                    onPress={() => void openOrder(row.id)}
+                  />
+                ) : (
+                  <Card key={row.id}>
+                    <Text style={s.title}>
+                      {row.orderNo ||
+                        row.name ||
+                        row.invoiceNo ||
+                        row.receiptNo ||
+                        row.description ||
+                        row.action}
                     </Text>
-                  )}
-                  {row.status && (
                     <Text style={s.body}>
-                      {(ORDER_STATUS_LABELS as any)[row.status] || row.status}
+                      {row.customer?.name ||
+                        row.partner?.name ||
+                        row.phone ||
+                        ""}
                     </Text>
-                  )}
-                  {row.paymentStatus && (
-                    <Text style={s.body}>
-                      {(PAYMENT_STATUS_LABELS as any)[row.paymentStatus]}
-                    </Text>
-                  )}
-                  {row.orderNo && (
-                    <Button
-                      title="Lihat detail"
-                      onPress={() => void openOrder(row.id)}
-                    />
-                  )}
-                </Card>
-              ))}
+                    {row.total !== undefined && (
+                      <Text style={s.body}>{money(row.total)}</Text>
+                    )}
+                    {row.price !== undefined && (
+                      <Text style={s.body}>
+                        {money(row.price)}/{row.unit}
+                      </Text>
+                    )}
+                    {row.status && (
+                      <Text style={s.body}>
+                        {(ORDER_STATUS_LABELS as any)[row.status] || row.status}
+                      </Text>
+                    )}
+                    {row.paymentStatus && (
+                      <Text style={s.body}>
+                        {(PAYMENT_STATUS_LABELS as any)[row.paymentStatus]}
+                      </Text>
+                    )}
+                    {row.orderNo && (
+                      <Button
+                        title="Lihat detail"
+                        onPress={() => void openOrder(row.id)}
+                      />
+                    )}
+                  </Card>
+                ),
+              )}
               <Text style={s.body}>
                 Halaman {page} dari {pages}
               </Text>
@@ -795,8 +858,15 @@ function Main() {
               ]
                 .filter(([, , perm]) => user.permissions.includes(perm))
                 .map(([path, label]) => (
-                  <Button
+                  <MenuRow
                     key={path}
+                    icon={
+                      ["customers", "partners", "users"].includes(path)
+                        ? "users"
+                        : ["payments", "expenses", "targets"].includes(path)
+                          ? "wallet"
+                          : "orders"
+                    }
                     title={label}
                     onPress={() => {
                       setMenu("/api/" + path);
@@ -828,27 +898,7 @@ function Main() {
             </>
           )}
         </ScrollView>
-        {user && (
-          <View style={s.tabs}>
-            {[
-              ["Beranda", "⌂"],
-              ["Kasir", "＋"],
-              ["Pesanan", "≡"],
-              ["Menu", "⋯"],
-            ].map(([t, icon]) => (
-              <Pressable
-                key={t}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: tab === t }}
-                style={[s.tab, tab === t && { backgroundColor: c.light }]}
-                onPress={() => nav(t)}
-              >
-                <Text style={{ color: c.primary, fontSize: 22 }}>{icon}</Text>
-                <Text style={{ color: c.text, fontSize: 16 }}>{t}</Text>
-              </Pressable>
-            ))}
-          </View>
-        )}
+        {user && <BottomBar tab={tab} onChange={nav} />}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -863,63 +913,84 @@ export default function App() {
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: c.background },
   header: {
-    padding: 20,
-    backgroundColor: c.surface,
-    borderBottomWidth: 1,
-    borderColor: c.light,
+    paddingHorizontal: 22,
+    paddingTop: 12,
+    paddingBottom: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
-  brand: { fontSize: 24, fontWeight: "800", color: c.primary },
-  title: { fontSize: 22, fontWeight: "700", color: c.text, marginBottom: 12 },
-  label: { fontSize: 18, fontWeight: "600", color: c.text, marginBottom: 8 },
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 16,
+    backgroundColor: "#E4EDFA",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  title: {
+    fontSize: 26,
+    fontWeight: "700",
+    letterSpacing: -0.8,
+    color: c.text,
+    marginBottom: 8,
+  },
+  label: { fontSize: 16, fontWeight: "600", color: c.text, marginBottom: 9 },
   body: { fontSize: 16, color: c.text, lineHeight: 26, marginBottom: 6 },
   muted: { fontSize: 16, color: c.muted, lineHeight: 24 },
-  content: { padding: 20, gap: 16, paddingBottom: 36 },
+  content: { paddingHorizontal: 22, paddingTop: 8, gap: 14, paddingBottom: 30 },
   card: {
     padding: 20,
     backgroundColor: c.surface,
-    borderRadius: 20,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: c.light,
-    gap: 8,
+    borderColor: c.border,
+    gap: 10,
   },
   input: {
-    minHeight: 56,
+    minHeight: 58,
     fontSize: 18,
     color: c.text,
-    backgroundColor: c.surface,
+    backgroundColor: "#F7F9FB",
     borderWidth: 1,
-    borderColor: c.muted,
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 14,
+    borderColor: c.border,
+    borderRadius: 14,
+    padding: 16,
+    marginBottom: 12,
   },
   button: {
     minHeight: 56,
-    backgroundColor: c.primary,
-    borderRadius: 12,
+    backgroundColor: "white",
+    borderRadius: 15,
     padding: 16,
+    borderWidth: 1,
+    borderColor: c.border,
     justifyContent: "center",
     alignItems: "center",
-    marginVertical: 4,
-    marginRight: 4,
+    marginVertical: 3,
   },
+  primaryButton: { backgroundColor: c.primary, borderColor: c.primary },
   buttonText: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: "600",
-    color: "white",
+    color: c.primary,
     textAlign: "center",
   },
-  tabs: {
-    flexDirection: "row",
-    backgroundColor: c.surface,
-    borderTopWidth: 1,
-    borderColor: c.light,
-  },
-  tab: {
-    flex: 1,
-    minHeight: 68,
+  loginIntro: { paddingTop: 12, paddingBottom: 20, gap: 16 },
+  loginMark: {
+    width: 86,
+    height: 86,
+    borderRadius: 28,
+    backgroundColor: c.light,
     alignItems: "center",
     justifyContent: "center",
-    padding: 6,
+    marginBottom: 10,
+  },
+  loginTitle: {
+    fontSize: 34,
+    lineHeight: 41,
+    fontWeight: "600",
+    letterSpacing: -1.2,
+    color: c.text,
   },
 });
