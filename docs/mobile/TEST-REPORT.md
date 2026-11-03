@@ -2,7 +2,9 @@
 
 ## Status saat ini
 
-Source UI terbaru: ee67546f938cdb5be29600618efbbce2c7183af5. Aplikasi 0.2.0/code 3. Arah bold yang dipilih pengguna diperhalus dengan ilustrasi laundry lokal dan transisi singkat. Build terbaru: GitHub Actions 41633242963; hasil artefak dicatat setelah verifikasi.
+Source UI terbaru: ee67546f938cdb5be29600618efbbce2c7183af5. Aplikasi 0.2.0/code 3. Arah bold yang dipilih pengguna diperhalus dengan ilustrasi laundry lokal dan transisi singkat. GitHub Actions 41633242963 sukses; artifact 13230810546 telah diunduh dan diperiksa.
+
+APK BUNA-Laundry-0.2.0-staging-arm64-debug.apk: package com.bunalaundry.operasional, code 3, minSdk24, targetSdk36, ABI arm64-v8a. apksigner verify lulus; fingerprint SHA256 sertifikat fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c sama dengan APK 0.1.0. Bundel tertanam 2.231.524 byte mengandung URL staging; kedua PNG hero/menu tersedia di resources. SHA256 APK BCA856651AEACEE630DEE4E83787CF27E725954A49FF0C9E2B309375C965CE3D. Instalasi/update pada perangkat belum diuji.
 
 ## Pemeriksaan yang lulus
 

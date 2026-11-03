@@ -1,6 +1,6 @@
 # Build dan instalasi Android
 
-Source: `apps/mobile`. Nama BUNA Laundry, package `com.bunalaundry.operasional`, versi awal 0.1.0/code 1. Ikon menggunakan logo SVG repo yang dirender PNG; tidak menggunakan ikon bawaan Expo.
+Source: `apps/mobile`. Nama BUNA Laundry, package `com.bunalaundry.operasional`, versi terbaru 0.2.0/code 3. Ikon menggunakan logo SVG repo yang dirender PNG; tidak menggunakan ikon bawaan Expo.
 
 ## Pengujian lokal
 
@@ -31,4 +31,7 @@ Salin APK ke HP, izinkan pemasangan dari sumber aplikasi pengirim, lalu pasang. 
 File APK belum boleh disebut tersedia sampai build benar-benar menghasilkan file dan diverifikasi. Pengujian transaksi wajib staging dengan WhatsApp mock/simulasi.
 
 ## Artefak yang tersedia
+GitHub Actions run 41633242963 sukses dari source UI ee67546f938cdb5be29600618efbbce2c7183af5. APK terbaru BUNA-Laundry-0.2.0-staging-arm64-debug.apk berisi desain illustrated, animasi Reduce Motion-aware, JS bundle dan URL staging tertanam. Versi 0.2.0/code 3, arm64-v8a, minSdk24, targetSdk36. Signature debug terverifikasi dan sama dengan versi 0.1.0. SHA256 BCA856651AEACEE630DEE4E83787CF27E725954A49FF0C9E2B309375C965CE3D. Instalasi/update di HP belum diuji.
+
+Riwayat versi sebelumnya:
 GitHub Actions run 41625098312 sukses. APK debug internal 0.1.0/code 1 untuk Android arm64, min Android 7 (API 24), tersedia sebagai BUNA-Laundry-0.1.0-staging-arm64-debug.apk. Signature debug terverifikasi; JS bundle sudah tertanam; server bawaan staging.bunalaundry.com. Buka APK di HP untuk memasang, atau adb install; pengujian pemasangan belum dilakukan. Release keystore belum tersedia.
