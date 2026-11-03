@@ -25,3 +25,5 @@ Pemeriksaan akhir website: 26 suite / 349 tests lulus dan TypeScript lulus. Peng
 NDK lokal akhirnya dilengkapi (5.572 file), Android Build Tools 37 terpasang, bundel dan 28 aset masuk proses build. Build Windows arm64 kemudian gagal setelah 303 task pada Ninja/CMake: path objek native react-native-worklets dan react-native-screens terlalu panjang di workspace ini. Gunakan checkout berpath pendek atau workflow Linux; jangan mengubah kebijakan keamanan/registry Windows untuk mengatasinya.
 
 Pencarian akses hosting terbatas: konfigurasi SSH ditemukan tetapi autentikasi kunci ditolak. Tidak ditemukan sesi staging yang cocok di WinSCP/FileZilla. Alat kontrol browser/aplikasi gagal inisialisasi. Tidak ada kredensial yang dibaca/dipublikasikan atau perubahan staging yang dijalankan.
+
+3 November 2026: build Linux awal berstatus cancelled tanpa artefak. Workflow baru membatasi internal APK ke arm64-v8a dengan dua worker dan masih berjalan saat checkpoint ini. Percobaan Windows lewat drive sementara melewati prebuild, tetapi gagal codegen karena referensi M: dan C: bercampur; drive sementara sudah dilepas. Tidak ada APK yang berhasil diverifikasi.
