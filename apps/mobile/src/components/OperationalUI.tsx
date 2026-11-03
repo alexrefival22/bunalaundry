@@ -1,5 +1,7 @@
+import { Touch } from "./Touch";
+import { MenuArt, HeroArt } from "./Artwork";
 import React from "react";
-import { View, Text, Pressable, StyleSheet, TextInput } from "react-native";
+import { View, Text, StyleSheet, TextInput } from "react-native";
 import Svg, { Path, Circle, Rect } from "react-native-svg";
 import { colors as c, money } from "../theme";
 import { ORDER_STATUS_LABELS, PAYMENT_STATUS_LABELS } from "../domain";
@@ -149,13 +151,13 @@ export function Section({
     <View style={u.section}>
       <Text style={u.sectionTitle}>{title}</Text>
       {action && (
-        <Pressable
+        <Touch
           accessibilityRole="button"
           onPress={onPress}
           style={u.textAction}
         >
           <Text style={u.link}>{action}</Text>
-        </Pressable>
+        </Touch>
       )}
     </View>
   );
@@ -170,7 +172,7 @@ export function Chip({
   onPress: () => void;
 }) {
   return (
-    <Pressable
+    <Touch
       accessibilityRole="radio"
       accessibilityState={{ checked: selected }}
       aria-checked={selected}
@@ -178,7 +180,7 @@ export function Chip({
       style={[u.chip, selected && u.chipSelected]}
     >
       <Text style={[u.chipText, selected && { color: "white" }]}>{label}</Text>
-    </Pressable>
+    </Touch>
   );
 }
 export function ChoiceRow({
@@ -195,7 +197,7 @@ export function ChoiceRow({
   icon?: string;
 }) {
   return (
-    <Pressable
+    <Touch
       accessibilityRole="radio"
       accessibilityState={{ checked: selected }}
       aria-checked={selected}
@@ -203,7 +205,14 @@ export function ChoiceRow({
       style={[u.choice, selected && u.choiceSelected]}
     >
       <View style={[u.choiceIcon, selected && { backgroundColor: "#DDEDFC" }]}>
-        <Icon name={icon} color={selected ? c.primary : c.muted} />
+        {["washer", "wallet", "users"].includes(icon) ? (
+          <MenuArt
+            index={icon === "washer" ? 0 : icon === "wallet" ? 4 : 1}
+            size={42}
+          />
+        ) : (
+          <Icon name={icon} color={selected ? c.primary : c.muted} />
+        )}
       </View>
       <View style={{ flex: 1, gap: 4 }}>
         <Text style={u.choiceTitle}>{title}</Text>
@@ -217,7 +226,7 @@ export function ChoiceRow({
       >
         {selected && <Icon name="check" color="white" size={15} />}
       </View>
-    </Pressable>
+    </Touch>
   );
 }
 export function Steps({ step }: { step: number }) {
@@ -267,7 +276,7 @@ export function OrderCard({
 }) {
   const ready = ["READY", "COMPLETED"].includes(order.status);
   return (
-    <Pressable
+    <Touch
       accessibilityRole="button"
       accessibilityLabel={`Buka pesanan ${order.orderNo}`}
       onPress={onPress}
@@ -316,9 +325,10 @@ export function OrderCard({
           <Icon name="arrow" color={c.primary} size={20} />
         </View>
       </View>
-    </Pressable>
+    </Touch>
   );
 }
+export const LaundryArt = HeroArt;
 export function Home({
   name,
   summary,
@@ -328,6 +338,7 @@ export function Home({
   onOpen,
   onRefresh,
   canCreate,
+  shortcuts = [],
 }: {
   name: string;
   summary: any;
@@ -337,67 +348,199 @@ export function Home({
   onOpen: (id: string) => void;
   onRefresh: () => void;
   canCreate: boolean;
+  shortcuts?: { title: string; artIndex: number; onPress: () => void }[];
 }) {
   return (
     <>
-      <View style={u.greeting}>
-        <Text style={u.subtle}>
+      <View
+        style={{
+          flexDirection: "row",
+          justifyContent: "space-between",
+          alignItems: "center",
+          paddingTop: 14,
+        }}
+      >
+        <Text style={{ fontSize: 16, color: c.muted }}>
+          Halo,{" "}
+          <Text style={{ fontWeight: "700", color: c.text }}>
+            {name.split(" ")[0]}.
+          </Text>
+        </Text>
+        <Text style={{ fontSize: 13, color: c.muted }}>
           {new Date().toLocaleDateString("id-ID", {
-            weekday: "long",
             day: "numeric",
-            month: "long",
+            month: "short",
           })}
         </Text>
-        <Text style={u.heading}>
-          Selamat bekerja,{"\n"}
-          <Text style={{ fontWeight: "400" }}>{name.split(" ")[0]}.</Text>
-        </Text>
-        <Text style={u.support}>Biar hari ini berjalan lebih ringan.</Text>
+      </View>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          paddingTop: 8,
+          paddingBottom: 14,
+          gap: 4,
+        }}
+      >
+        <View style={{ flex: 1 }}>
+          <Text
+            style={{
+              fontSize: 43,
+              lineHeight: 45,
+              fontWeight: "800",
+              letterSpacing: -1.7,
+              color: c.text,
+            }}
+          >
+            Masuk.{"\n"}Bersih.
+          </Text>
+          <Text
+            style={{
+              fontSize: 43,
+              lineHeight: 49,
+              fontStyle: "italic",
+              fontWeight: "800",
+              letterSpacing: -1.7,
+              color: c.primary,
+            }}
+          >
+            Beres.
+          </Text>
+        </View>
+        <LaundryArt />
       </View>
       {canCreate && (
-        <Pressable accessibilityRole="button" onPress={onNew} style={u.hero}>
-          <View style={u.heroOrb} />
-          <View style={u.heroTop}>
-            <View style={u.heroIcon}>
-              <Icon name="plus" size={26} color="white" />
-            </View>
-            <Text style={u.heroEyebrow}>MULAI DARI SINI</Text>
+        <Touch
+          accessibilityRole="button"
+          onPress={onNew}
+          style={{
+            backgroundColor: c.primary,
+            borderRadius: 20,
+            minHeight: 68,
+            paddingHorizontal: 20,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <Icon name="plus" color="white" size={23} />
+            <Text
+              style={{
+                color: "white",
+                fontSize: 19,
+                fontWeight: "700",
+                letterSpacing: -0.4,
+              }}
+            >
+              Terima cucian
+            </Text>
           </View>
-          <Text style={u.heroTitle}>Terima cucian{"\n"}baru.</Text>
-          <View style={u.between}>
-            <Text style={u.heroCaption}>Buat transaksi</Text>
-            <View style={u.heroArrow}>
-              <Icon name="arrow" color={c.primary} />
-            </View>
+          <View
+            style={{
+              width: 35,
+              height: 35,
+              borderRadius: 18,
+              backgroundColor: "white",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Icon name="arrow" color={c.primary} size={21} />
           </View>
-        </Pressable>
+        </Touch>
+      )}
+      <View
+        style={{
+          marginTop: 12,
+          borderTopWidth: 1,
+          borderBottomWidth: 1,
+          borderColor: c.border,
+          paddingVertical: 18,
+          gap: 18,
+        }}
+      >
+        <View style={u.between}>
+          <Text
+            style={{
+              fontSize: 11,
+              letterSpacing: 1.8,
+              color: c.muted,
+              fontWeight: "700",
+            }}
+          >
+            PANTAUAN LAUNDRY
+          </Text>
+          <Touch
+            accessibilityLabel="Segarkan ringkasan"
+            accessibilityRole="button"
+            hitSlop={14}
+            onPress={onRefresh}
+          >
+            <Icon name="refresh" size={18} color={c.primary} />
+          </Touch>
+        </View>
+        <View style={{ flexDirection: "row" }}>
+          {[
+            ["Masuk hari ini", summary?.today, ""],
+            ["Diproses", summary?.active, "active"],
+            ["Siap diambil", summary?.ready, "READY"],
+          ].map(([label, value, filter], i) => (
+            <Touch
+              key={label}
+              accessibilityRole="button"
+              onPress={() => onOrders(filter)}
+              style={{
+                flex: 1,
+                paddingLeft: i ? 16 : 0,
+                borderLeftWidth: i ? 1 : 0,
+                borderColor: c.border,
+                gap: 7,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 35,
+                  fontWeight: "800",
+                  letterSpacing: -1.5,
+                  color: i === 2 ? c.primary : c.text,
+                }}
+              >
+                {value === undefined ? "�" : String(value).padStart(2, "0")}
+              </Text>
+              <Text style={{ fontSize: 14, color: c.muted }}>{label}</Text>
+            </Touch>
+          ))}
+        </View>
+      </View>
+      {shortcuts.length > 0 && (
+        <View
+          style={{
+            flexDirection: "row",
+            paddingTop: 8,
+            paddingBottom: 4,
+            gap: 12,
+          }}
+        >
+          {shortcuts.map((x) => (
+            <Touch
+              key={x.title}
+              accessibilityRole="button"
+              onPress={x.onPress}
+              style={{ flex: 1, alignItems: "center", gap: 8, minHeight: 100 }}
+            >
+              <MenuArt index={x.artIndex} size={66} />
+              <Text style={{ fontSize: 15, fontWeight: "600", color: c.text }}>
+                {x.title}
+              </Text>
+            </Touch>
+          ))}
+        </View>
       )}
       <Section
-        title="Ringkasan pekerjaan"
-        action="Segarkan"
-        onPress={onRefresh}
-      />
-      <View style={u.stats}>
-        {[
-          ["Pesanan masuk", summary?.today, "orders", ""],
-          ["Sedang diproses", summary?.active, "washer", "active"],
-          ["Siap diambil", summary?.ready, "check", "READY"],
-        ].map(([label, value, icon, filter]) => (
-          <Pressable
-            key={label}
-            accessibilityRole="button"
-            onPress={() => onOrders(filter)}
-            style={u.stat}
-          >
-            <Icon name={icon} size={21} color={c.primary} />
-            <Text style={u.statValue}>{value ?? "—"}</Text>
-            <Text style={u.statLabel}>{label}</Text>
-          </Pressable>
-        ))}
-      </View>
-      <Section
-        title="Pesanan terbaru"
-        action="Lihat semua"
+        title="Pesanan terbaru."
+        action="Semua pesanan"
         onPress={() => onOrders()}
       />
       {orders.length ? (
@@ -420,19 +563,26 @@ export function MenuRow({
   title,
   icon = "orders",
   onPress,
+  artIndex,
 }: {
   title: string;
   icon?: string;
   onPress: () => void;
+  artIndex?: number;
 }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={u.menuRow}>
-      <View style={u.choiceIcon}>
-        <Icon name={icon} color={c.primary} />
-      </View>
+    <Touch accessibilityRole="button" onPress={onPress} style={u.menuRow}>
+      {artIndex === undefined ? (
+        <View style={u.choiceIcon}>
+          <Icon name={icon} color={c.primary} />
+        </View>
+      ) : (
+        <MenuArt index={artIndex} size={64} />
+      )}
+
       <Text style={[u.choiceTitle, { flex: 1 }]}>{title}</Text>
       <Icon name="chevron" size={18} color={c.muted} />
-    </Pressable>
+    </Touch>
   );
 }
 export function BottomBar({
@@ -450,7 +600,7 @@ export function BottomBar({
         ["Pesanan", "orders"],
         ["Menu", "menu"],
       ].map(([title, icon]) => (
-        <Pressable
+        <Touch
           key={title}
           accessibilityRole="tab"
           accessibilityState={{ selected: tab === title }}
@@ -459,29 +609,29 @@ export function BottomBar({
           style={u.navItem}
         >
           <View
-            style={[u.navIcon, tab === title && { backgroundColor: c.light }]}
+            style={[u.navIcon, tab === title && { backgroundColor: "white" }]}
           >
             <Icon
               name={icon}
               size={23}
-              color={tab === title ? c.primary : c.muted}
+              color={tab === title ? c.primary : "#B8C3D4"}
             />
           </View>
           <Text
             style={{
               fontSize: 14,
               fontWeight: tab === title ? "700" : "500",
-              color: tab === title ? c.primary : c.muted,
+              color: tab === title ? "white" : "#B8C3D4",
             }}
           >
             {title}
           </Text>
-        </Pressable>
+        </Touch>
       ))}
     </View>
   );
 }
-const u = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   brand: { flexDirection: "row", alignItems: "center", gap: 10 },
   mark: {
     width: 45,
@@ -498,63 +648,6 @@ const u = StyleSheet.create({
     letterSpacing: -0.6,
   },
   subtle: { fontSize: 14, lineHeight: 21, color: c.muted },
-  greeting: { gap: 8, paddingTop: 10, paddingBottom: 8 },
-  heading: {
-    fontSize: 32,
-    lineHeight: 39,
-    fontWeight: "700",
-    letterSpacing: -1,
-    color: c.text,
-  },
-  support: { fontSize: 16, lineHeight: 24, color: c.muted },
-  hero: {
-    backgroundColor: "#175BD1",
-    padding: 24,
-    borderRadius: 26,
-    overflow: "hidden",
-    gap: 16,
-  },
-  heroOrb: {
-    position: "absolute",
-    width: 260,
-    height: 260,
-    borderRadius: 130,
-    borderWidth: 42,
-    borderColor: "#ffffff0c",
-    right: -100,
-    top: -35,
-  },
-  heroTop: { flexDirection: "row", alignItems: "center", gap: 12 },
-  heroIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: "#ffffff20",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  heroEyebrow: {
-    color: "#D6E5FF",
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 2,
-  },
-  heroTitle: {
-    fontSize: 32,
-    lineHeight: 37,
-    fontWeight: "600",
-    letterSpacing: -0.6,
-    color: "white",
-  },
-  heroCaption: { color: "white", fontSize: 17, fontWeight: "600" },
-  heroArrow: {
-    width: 39,
-    height: 39,
-    borderRadius: 20,
-    backgroundColor: "white",
-    alignItems: "center",
-    justifyContent: "center",
-  },
   between: {
     flexDirection: "row",
     alignItems: "center",
@@ -570,39 +663,8 @@ const u = StyleSheet.create({
     gap: 8,
     flexWrap: "wrap",
   },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: "700",
-    letterSpacing: -0.4,
-    color: c.text,
-  },
   textAction: { minHeight: 48, justifyContent: "center" },
   link: { fontSize: 15, fontWeight: "600", color: c.primary },
-  stats: { flexDirection: "row", gap: 9 },
-  stat: {
-    flex: 1,
-    backgroundColor: "white",
-    padding: 14,
-    borderRadius: 18,
-    gap: 8,
-    borderWidth: 1,
-    borderColor: c.border,
-  },
-  statValue: {
-    fontSize: 28,
-    fontWeight: "600",
-    letterSpacing: -1,
-    color: c.text,
-  },
-  statLabel: { fontSize: 13, lineHeight: 19, color: c.muted },
-  order: {
-    backgroundColor: "white",
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: c.border,
-    padding: 18,
-    gap: 10,
-  },
   orderNumber: {
     fontSize: 13,
     fontWeight: "600",
@@ -618,30 +680,6 @@ const u = StyleSheet.create({
     gap: 5,
   },
   dot: { width: 5, height: 5, borderRadius: 3 },
-  customer: {
-    fontSize: 20,
-    fontWeight: "600",
-    color: c.text,
-    letterSpacing: -0.4,
-  },
-  orderFooter: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    borderTopWidth: 1,
-    borderColor: c.border,
-    paddingTop: 12,
-    marginTop: 2,
-  },
-  amount: { fontSize: 19, fontWeight: "700", color: c.text, marginBottom: 3 },
-  openOrder: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: c.light,
-  },
   choice: {
     flexDirection: "row",
     alignItems: "center",
@@ -654,7 +692,6 @@ const u = StyleSheet.create({
     minHeight: 76,
     marginBottom: 8,
   },
-  choiceSelected: { borderColor: c.primary, backgroundColor: "#F0F6FF" },
   choiceIcon: {
     width: 42,
     height: 42,
@@ -708,25 +745,6 @@ const u = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  menuRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    backgroundColor: "white",
-    padding: 14,
-    minHeight: 76,
-    borderRadius: 17,
-    borderWidth: 1,
-    borderColor: c.border,
-  },
-  bottom: {
-    flexDirection: "row",
-    backgroundColor: "white",
-    borderTopWidth: 1,
-    borderColor: c.border,
-    paddingTop: 8,
-    paddingBottom: 4,
-  },
   navItem: { flex: 1, minHeight: 65, alignItems: "center", gap: 3 },
   navIcon: {
     width: 54,
@@ -743,4 +761,62 @@ const u = StyleSheet.create({
     backgroundColor: "white",
     borderRadius: 20,
   },
+});
+
+const u = StyleSheet.create({
+  ...baseStyles,
+  order: {
+    backgroundColor: "transparent",
+    borderBottomWidth: 1,
+    borderColor: c.border,
+    paddingVertical: 18,
+    gap: 10,
+  },
+  customer: {
+    fontSize: 23,
+    fontWeight: "700",
+    color: c.text,
+    letterSpacing: -0.8,
+  },
+  orderFooter: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingTop: 3,
+  },
+  amount: { fontSize: 18, fontWeight: "700", color: c.text, marginBottom: 3 },
+  openOrder: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: c.border,
+  },
+  sectionTitle: {
+    fontSize: 23,
+    fontWeight: "800",
+    letterSpacing: -0.8,
+    color: c.text,
+  },
+  bottom: {
+    flexDirection: "row",
+    backgroundColor: "#111D34",
+    borderRadius: 28,
+    marginHorizontal: 14,
+    marginBottom: 8,
+    paddingTop: 10,
+    paddingBottom: 6,
+  },
+  menuRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    paddingVertical: 14,
+    minHeight: 76,
+    borderBottomWidth: 1,
+    borderColor: c.border,
+  },
+  choiceSelected: { borderColor: "#111D34", backgroundColor: "#EFF3FF" },
 });
