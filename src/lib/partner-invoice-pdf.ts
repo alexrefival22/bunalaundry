@@ -1,4 +1,5 @@
 import { groupInvoiceOrders } from "./partner-invoice-groups";
+import { invoiceItemMeasurements } from "./invoice-measurements";
 import { PDFDocument, StandardFonts, rgb, type RGB } from "pdf-lib";
 import { formatDate, formatIDR, formatQty } from "./format";
 import {
@@ -178,11 +179,12 @@ export async function renderPartnerInvoicePdf(input: PartnerInvoicePdfInput): Pr
 
   // ---------------------------------------------------------------- tabel pesanan
   const itemX = MARGIN + 8;
-  const qtyRight = MARGIN + 292;
-  const weightRight = MARGIN + 366;
-  const priceRight = MARGIN + 446;
+  const qtyRight = MARGIN + 220;
+  const weightRight = MARGIN + 292;
+  const priceRight = MARGIN + 365;
+  const discountRight = MARGIN + 435;
   const amountRight = PAGE_WIDTH - MARGIN - 8;
-  const itemWidth = qtyRight - itemX - 96;
+  const itemWidth = qtyRight - itemX - 60;
 
   const drawTableHeader = () => {
     cursor.page.drawRectangle({ x: MARGIN, y: cursor.y - 5, width: CONTENT_WIDTH, height: 19, color: SOFT });
@@ -191,6 +193,7 @@ export async function renderPartnerInvoicePdf(input: PartnerInvoicePdfInput): Pr
     drawRightAt(cursor.page, "Qty", qtyRight, baseline, 8, bold, MUTED);
     drawRightAt(cursor.page, "Berat", weightRight, baseline, 8, bold, MUTED);
     drawRightAt(cursor.page, "Harga", priceRight, baseline, 8, bold, MUTED);
+    drawRightAt(cursor.page, "Diskon", discountRight, baseline, 8, bold, MUTED);
     drawRightAt(cursor.page, "Jumlah", amountRight, baseline, 8, bold, MUTED);
     cursor.y -= 21;
   };
@@ -239,7 +242,7 @@ export async function renderPartnerInvoicePdf(input: PartnerInvoicePdfInput): Pr
       const nameLines = wrapText(item.serviceName, regular, 7.5, itemWidth);
       const metaLines: string[] = [];
       if (item.note) metaLines.push(...wrapText(item.note, regular, 6.5, itemWidth));
-      if (item.discount) metaLines.push(`Diskon -${formatIDR(item.discount)}`);
+
       const itemHeight = nameLines.length * 9.5 + metaLines.length * 8.5;
 
       if (cursor.y - itemHeight - 8 < BOTTOM_LIMIT) {
@@ -255,35 +258,37 @@ export async function renderPartnerInvoicePdf(input: PartnerInvoicePdfInput): Pr
       metaLines.forEach((lineText, index) => {
         drawAt(cursor.page, lineText, itemX, itemY - nameLines.length * 9.5 - index * 8.5, 6.5, regular, MUTED);
       });
-      drawRightAt(cursor.page, `${formatQty(item.quantity)} ${item.serviceUnit}`, qtyRight, itemY, 7.5, regular);
+      const measurements = invoiceItemMeasurements(item);
+      drawRightAt(cursor.page, measurements.quantity, qtyRight, itemY, 7.5, regular);
       drawRightAt(
         cursor.page,
-        item.weightKg ? `${formatQty(item.weightKg)} kg` : "-",
+        measurements.weight,
         weightRight,
         itemY,
         7.5,
         regular,
       );
       drawRightAt(cursor.page, formatIDR(item.unitPrice), priceRight, itemY, 7.5, regular);
+      drawRightAt(cursor.page, item.discount ? `-${formatIDR(item.discount)}` : "-", discountRight, itemY, 7, regular);
       drawRightAt(cursor.page, formatIDR(item.lineTotal), amountRight, itemY, 7.5, bold);
       cursor.y = itemY - itemHeight - 2;
 
       for (const treatment of item.treatments ?? []) {
-        if (cursor.y - 12 < BOTTOM_LIMIT) {
+        const label = wrapText(`- ${treatment.name}`, regular, 7, itemWidth - 10);
+        const treatmentHeight = Math.max(12, label.length * 9.5 + 2);
+        if (cursor.y - treatmentHeight < BOTTOM_LIMIT) {
           newPage();
           drawTableHeader();
           repeatOrderLabel(order.orderNo);
         }
         const treatmentY = cursor.y;
-        const label = wrapText(
-          `- ${treatment.name} x${formatQty(treatment.quantity)} @ ${formatIDR(treatment.price)}`,
-          regular,
-          7,
-          itemWidth + 70,
-        );
-        drawAt(cursor.page, label[0] ?? "", itemX + 10, treatmentY, 7, regular, MUTED);
+        label.forEach((line, index) => drawAt(cursor.page, line, itemX + 10, treatmentY - index * 9.5, 7, regular, MUTED));
+        drawRightAt(cursor.page, formatQty(treatment.quantity), qtyRight, treatmentY, 7, regular, MUTED);
+        drawRightAt(cursor.page, "-", weightRight, treatmentY, 7, regular, MUTED);
+        drawRightAt(cursor.page, formatIDR(treatment.price), priceRight, treatmentY, 7, regular, MUTED);
+        drawRightAt(cursor.page, "-", discountRight, treatmentY, 7, regular, MUTED);
         drawRightAt(cursor.page, formatIDR(treatment.total), amountRight, treatmentY, 7, regular, MUTED);
-        cursor.y = treatmentY - 10;
+        cursor.y = treatmentY - treatmentHeight;
       }
       cursor.y -= 2;
     }

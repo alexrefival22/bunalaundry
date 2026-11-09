@@ -1,4 +1,5 @@
 import { groupInvoiceOrders } from "@/lib/partner-invoice-groups";
+import { invoiceItemMeasurements } from "@/lib/invoice-measurements";
 import { Fragment } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableWrap, Td, Th } from "@/components/ui/table";
@@ -130,10 +131,10 @@ export function PartnerInvoiceDocument({
                         {item.note ? <span className="block text-[11px] text-muted">{item.note}</span> : null}
                       </Td>
                       <Td align="right" className="whitespace-nowrap text-xs tabular-nums">
-                        {formatQty(item.quantity)} {item.serviceUnit}
+                        {invoiceItemMeasurements(item).quantity}
                       </Td>
                       <Td align="right" className="whitespace-nowrap text-xs tabular-nums">
-                        {item.weightKg ? `${formatQty(item.weightKg)} kg` : "–"}
+                        {invoiceItemMeasurements(item).weight}
                       </Td>
                       <Td align="right" className="whitespace-nowrap text-xs tabular-nums">
                         {formatIDR(item.unitPrice)}

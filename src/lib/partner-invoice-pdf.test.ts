@@ -1,4 +1,7 @@
 import { PDFDocument } from "pdf-lib";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { PartnerInvoiceDocument } from "@/components/partner/partner-invoice-document";
 import { describe, expect, it } from "vitest";
 import { partnerInvoicePdfFileName, renderPartnerInvoicePdf } from "@/lib/partner-invoice-pdf";
 import type { PartnerInvoiceDetail } from "@/lib/partner-invoices";
@@ -117,6 +120,24 @@ describe("partnerInvoicePdfFileName", () => {
 });
 
 describe("renderPartnerInvoicePdf", () => {
+  it("places KG in Berat and treatment count in Qty without changing archived amounts", () => {
+    const detail = makeDetail();
+    detail.orders = [{ ...detail.orders[0], items: [{ serviceName: "Cuci Setrika", quantity: 62.65, serviceUnit: "KG", weightKg: null, unitPrice: 10_000, lineTotal: 836_500, treatments: [{ name: "Spesial Treatment", quantity: 21, price: 10_000, total: 210_000 }] }] }];
+    const original = JSON.stringify(detail);
+    const html = renderToStaticMarkup(createElement(PartnerInvoiceDocument, { detail, business: BUSINESS, statusLabel: "Belum lunas" }));
+    const rows = html.match(/<tr[\s\S]*?<\/tr>/g) ?? [];
+    const cells = (name: string) => (rows.find((row) => row.includes(name))?.match(/<td[\s\S]*?<\/td>/g) ?? []).map((cell) => cell.replace(/<[^>]*>/g, ""));
+    const service = cells("Cuci Setrika");
+    expect(service[1]).toBe("–");
+    expect(service[2]).toBe("62.65 KG");
+    expect(service[5]).toContain("836.500");
+    const treatment = cells("Spesial Treatment");
+    expect(treatment[1]).toBe("21");
+    expect(treatment[2]).toBe("–");
+    expect(treatment[3]).toContain("10.000");
+    expect(treatment[5]).toContain("210.000");
+    expect(JSON.stringify(detail)).toBe(original);
+  });
   it("menghasilkan berkas PDF yang valid dengan metadata invoice", async () => {
     const bytes = await renderPartnerInvoicePdf({
       detail: makeDetail(),
