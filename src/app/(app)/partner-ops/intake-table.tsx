@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { IntakeStatusBadge } from "@/components/ui/badge";
-import { ButtonLink } from "@/components/ui/button";
+import { IntakeActions } from "./intake-actions";
+import type { PartnerOptionLite } from "./intake-form";
 import { EmptyRow, Table, TableWrap, Td, Th } from "@/components/ui/table";
 import { formatDateTime, formatQty } from "@/lib/format";
 import type { IntakeRow } from "@/lib/partner-ops";
 
 /** Tabel batch intake partner (server component). */
-export function IntakeTable({ rows, filtered }: { rows: IntakeRow[]; filtered: boolean }) {
+export function IntakeTable({ rows, filtered, partners, canDelete }: { rows: IntakeRow[]; filtered: boolean; partners: PartnerOptionLite[]; canDelete: boolean }) {
   return (
     <TableWrap>
       <Table>
@@ -67,9 +68,7 @@ export function IntakeTable({ rows, filtered }: { rows: IntakeRow[]; filtered: b
                   <IntakeStatusBadge status={row.status} />
                 </Td>
                 <Td align="right">
-                  <ButtonLink href={`/partner-ops/${row.id}`} variant="secondary" size="sm">
-                    Detail
-                  </ButtonLink>
+                  <IntakeActions batchId={row.id} receiptNo={row.receiptNo} partners={partners} canDelete={canDelete} />
                 </Td>
               </tr>
             ))

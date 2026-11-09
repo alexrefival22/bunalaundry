@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { StatCard, StatGrid } from "@/components/ui/stat-card";
 import { TabNav } from "@/components/ui/tabs";
+import { can } from "@/lib/constants";
 import { requirePermission } from "@/lib/auth";
 import { formatNumber, wibMonthKey } from "@/lib/format";
 import {
@@ -35,7 +36,7 @@ type SearchParams = {
 };
 
 export default async function PartnerOpsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  await requirePermission("partner.ops");
+  const user = await requirePermission("partner.ops");
   const params = await searchParams;
 
   const tab = params.tab === "dispatch" || params.tab === "reconcile" ? params.tab : "intake";
@@ -139,7 +140,7 @@ export default async function PartnerOpsPage({ searchParams }: { searchParams: P
               partners={partners}
               showStatus
             />
-            <IntakeTable rows={intakeResult.rows} filtered={filtered} />
+            <IntakeTable rows={intakeResult.rows} filtered={filtered} partners={partners} canDelete={can(user.role, "partners.manage")} />
             <Pagination page={intakeResult.page} pageSize={intakeResult.pageSize} total={intakeResult.total} />
           </CardBody>
         </Card>

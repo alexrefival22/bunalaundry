@@ -859,6 +859,7 @@ export async function createDispatch(
       let intakeBatchId: string | null = null;
 
       if (input.intakeBatchId) {
+        await tx.$queryRaw`SELECT id FROM "IntakeBatch" WHERE id = ${input.intakeBatchId} FOR UPDATE`;
         const batch = await loadBatchLines(tx, input.intakeBatchId);
         if (!batch) throw new ApiError(404, "Batch intake tidak ditemukan.");
         if (batch.partnerId !== partner.id) {
@@ -948,33 +949,36 @@ export async function createAdjustment(
     throw new ApiError(422, "Penyesuaian negatif harus dikaitkan dengan batch intake.");
   }
 
-  const batch = input.intakeBatchId ? await loadBatchLines(prisma, input.intakeBatchId) : null;
-  if (input.intakeBatchId && !batch) throw new ApiError(404, "Batch intake tidak ditemukan.");
-  if (batch && batch.partnerId !== partner.id) {
-    throw new ApiError(400, "Batch intake tersebut milik partner lain.");
-  }
-
   let outstandingAfter: number | null = null;
-  if (batch) {
-    const lines = outstandingLinesOf(batch);
-    const matches = lines
-      .filter((line) => adjustmentKey(line) === adjustmentKey({ categoryId: input.categoryId, itemName: input.itemName }))
-      .sort((a, b) => b.outstandingQty - a.outstandingQty);
-    const line = matches[0];
-    if (!line) {
-      throw new ApiError(422, `Item "${input.itemName}" tidak ada pada batch ${batch.receiptNo}.`);
-    }
-    if (line.outstandingQty + input.quantity < 0) {
-      throw new ApiError(
-        409,
-        `Penyesuaian melebihi sisa "${line.itemName}" (${formatQty(line.outstandingQty)} ${line.unit}).`,
-      );
-    }
-    outstandingAfter = roundSigned(line.outstandingQty + input.quantity);
-  }
-
+  let batchReceiptNo: string | null = null;
   const adjustment = await prisma.$transaction(
     async (tx) => {
+      if (input.intakeBatchId) await tx.$queryRaw`SELECT id FROM "IntakeBatch" WHERE id = ${input.intakeBatchId} FOR UPDATE`;
+      const batch = input.intakeBatchId ? await loadBatchLines(tx, input.intakeBatchId) : null;
+      if (input.intakeBatchId && !batch) throw new ApiError(404, "Batch intake tidak ditemukan.");
+      if (batch && batch.partnerId !== partner.id) {
+        throw new ApiError(400, "Batch intake tersebut milik partner lain.");
+      }
+
+      if (batch) {
+        const lines = outstandingLinesOf(batch);
+        const matches = lines
+          .filter((line) => adjustmentKey(line) === adjustmentKey({ categoryId: input.categoryId, itemName: input.itemName }))
+          .sort((a, b) => b.outstandingQty - a.outstandingQty);
+        const line = matches[0];
+        if (!line) {
+          throw new ApiError(422, `Item "${input.itemName}" tidak ada pada batch ${batch.receiptNo}.`);
+        }
+        if (line.outstandingQty + input.quantity < 0) {
+          throw new ApiError(
+            409,
+            `Penyesuaian melebihi sisa "${line.itemName}" (${formatQty(line.outstandingQty)} ${line.unit}).`,
+          );
+        }
+        outstandingAfter = roundSigned(line.outstandingQty + input.quantity);
+      }
+
+      batchReceiptNo = batch?.receiptNo ?? null;
       const created = await tx.reconciliationAdjustment.create({
         data: {
           partnerId: partner.id,
@@ -999,7 +1003,7 @@ export async function createAdjustment(
     entityId: adjustment.id,
     after: {
       partner: partner.name,
-      receiptNo: batch?.receiptNo ?? null,
+      receiptNo: batchReceiptNo,
       itemName: adjustment.itemName,
       quantity: adjustment.quantity,
       reason: adjustment.reason,

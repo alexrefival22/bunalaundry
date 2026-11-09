@@ -1,5 +1,14 @@
 # Update fitur partner — 9 November 2026
 
+## Aksi daftar batch intake
+
+- Kolom Aksi menyediakan **Detail**, **Edit**, dan **Hapus**.
+- Owner/Admin dapat menghapus batch yang masih berstatus diterima dan belum memiliki pesanan, pengiriman, rekonsiliasi, atau reservasi barang lama. Penghapusan memerlukan konfirmasi dan tercatat pada audit log beserta data batch sebelumnya.
+- Pengguna operasional dapat mengedit partner, waktu, barang, jumlah, berat, dan catatan pada batch yang belum digunakan dan masih berstatus diterima. Nomor intake tetap sama.
+- Batch yang sudah diproses/terhubung hanya dapat diubah referensi serta catatan batchnya. Struktur barang, tanggal, dan partner terkunci.
+- Form/dialog yang sudah kedaluwarsa ditolak agar tidak menimpa perubahan pengguna lain. Edit/hapus dan pembuatan pesanan/pengiriman/rekonsiliasi diserialkan dengan kunci batch di database.
+- Pengujian: 355 unit test; `scripts/intake-actions-validation.ts` untuk alur database dan concurrency; `scripts/intake-http-validation.ts` untuk aksi tabel, PUT/DELETE, validasi, origin, izin dan konflik form. Kedua skrip hanya berjalan pada database lokal sementara `buna_partner_update`.
+
 ## Penggunaan
 
 1. Buka **Partner → Barang & kategori** pada partner yang dituju.

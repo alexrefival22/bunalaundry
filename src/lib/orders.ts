@@ -310,6 +310,7 @@ export async function createOrder(
         if (input.type !== "PARTNER") {
           throw new ApiError(422, "Pesanan dari batch intake harus bertipe partner.");
         }
+        await tx.$queryRaw`SELECT id FROM "IntakeBatch" WHERE id = ${input.intakeBatchId} FOR UPDATE`;
         const batch = await tx.intakeBatch.findUnique({
           where: { id: input.intakeBatchId },
           select: { id: true, partnerId: true },
