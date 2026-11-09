@@ -13,14 +13,14 @@ import type { z } from "zod";
 
 export type PartnerInput = z.infer<typeof partnerSchema>;
 
-export type PartnerOption = { id: string; name: string; code: string };
+export type PartnerOption = { id: string; name: string; code: string; itemTypes: { id: string; name: string }[]; serviceCategories: { id: string; name: string }[] };
 
 /** Pilihan partner aktif untuk form (akun partner, pesanan, intake, dll). */
 export async function partnerOptions(): Promise<PartnerOption[]> {
   return prisma.partner.findMany({
     where: { status: "ACTIVE" },
     orderBy: { name: "asc" },
-    select: { id: true, name: true, code: true },
+    select: { id: true, name: true, code: true, itemTypes: { where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }, serviceCategories: { where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } } },
   });
 }
 

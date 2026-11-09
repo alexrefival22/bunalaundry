@@ -6,7 +6,7 @@ import type { IntakeBatchDetail } from "@/lib/partner-ops";
 function makeItem(index: number): IntakeBatchDetail["batch"]["items"][number] {
   return {
     id: `item_${index}`,
-    categoryId: null,
+    categoryId: null, orderId: null, legacyReserved: false,
     itemName: index % 2 === 0 ? "Cuci Kering" : "Selimut",
     quantity: index + 1,
     unit: index % 2 === 0 ? "kg" : "pcs",
@@ -109,7 +109,7 @@ describe("renderIntakePdf", () => {
         items: [
           {
             id: "item_1",
-            categoryId: null,
+            categoryId: null, orderId: null, legacyReserved: false,
             itemName: "Bed Cover",
             quantity: 2,
             unit: "pcs",

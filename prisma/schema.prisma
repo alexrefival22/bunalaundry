@@ -108,17 +108,40 @@ model Partner {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  users           User[]
-  priceList       PartnerServicePrice[]
-  orders          Order[]
-  intakeBatches   IntakeBatch[]
-  dispatchBatches DispatchBatch[]
-  invoices        PartnerInvoice[]
-  adjustments     ReconciliationAdjustment[]
-  notifications   NotificationLog[]
+  users             User[]
+  itemTypes         PartnerItemType[]
+  serviceCategories PartnerServiceCategory[]
+  priceList         PartnerServicePrice[]
+  orders            Order[]
+  intakeBatches     IntakeBatch[]
+  dispatchBatches   DispatchBatch[]
+  invoices          PartnerInvoice[]
+  adjustments       ReconciliationAdjustment[]
+  notifications     NotificationLog[]
 
   @@index([status])
   @@index([name])
+}
+
+model PartnerItemType {
+  id        String  @id @default(cuid())
+  partnerId String
+  name      String
+  active    Boolean @default(true)
+  partner   Partner @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+
+  @@unique([partnerId, name])
+}
+
+model PartnerServiceCategory {
+  id        String  @id @default(cuid())
+  partnerId String
+  name      String
+  active    Boolean @default(true)
+  partner   Partner @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  orders    Order[]
+
+  @@unique([partnerId, name])
 }
 
 model PartnerServicePrice {
@@ -187,18 +210,20 @@ model Treatment {
 // ---------------------------------------------------------------- orders
 
 model Order {
-  id              String    @id @default(cuid())
-  orderNo         String    @unique
-  type            String    @default("RETAIL") // RETAIL | PARTNER
-  customerId      String?
-  partnerId       String?
-  intakeBatchId   String?
-  status          String    @default("RECEIVED")
-  paymentStatus   String    @default("UNPAID") // UNPAID | PARTIAL | PAID | REFUNDED
-  receivedAt      DateTime  @default(now())
-  estimatedDoneAt DateTime?
-  completedAt     DateTime?
-  pickedUpAt      DateTime?
+  id                  String    @id @default(cuid())
+  orderNo             String    @unique
+  type                String    @default("RETAIL") // RETAIL | PARTNER
+  customerId          String?
+  partnerId           String?
+  intakeBatchId       String?
+  serviceCategoryId   String?
+  serviceCategoryName String?
+  status              String    @default("RECEIVED")
+  paymentStatus       String    @default("UNPAID") // UNPAID | PARTIAL | PAID | REFUNDED
+  receivedAt          DateTime  @default(now())
+  estimatedDoneAt     DateTime?
+  completedAt         DateTime?
+  pickedUpAt          DateTime?
 
   // pricing snapshot (server-calculated, never trusted from the browser)
   subtotal             Int     @default(0)
@@ -225,16 +250,18 @@ model Order {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  customer      Customer?             @relation(fields: [customerId], references: [id])
-  partner       Partner?              @relation(fields: [partnerId], references: [id])
-  intakeBatch   IntakeBatch?          @relation(fields: [intakeBatchId], references: [id])
-  createdBy     User                  @relation("OrderCreatedBy", fields: [createdById], references: [id])
-  items         OrderItem[]
-  statusHistory OrderStatusHistory[]
-  payments      Payment[]
-  invoice       Invoice?
-  invoiceLinks  PartnerInvoiceOrder[]
-  notifications NotificationLog[]
+  customer        Customer?               @relation(fields: [customerId], references: [id])
+  partner         Partner?                @relation(fields: [partnerId], references: [id])
+  intakeBatch     IntakeBatch?            @relation(fields: [intakeBatchId], references: [id])
+  createdBy       User                    @relation("OrderCreatedBy", fields: [createdById], references: [id])
+  intakeItems     IntakeItem[]
+  serviceCategory PartnerServiceCategory? @relation(fields: [serviceCategoryId], references: [id], onDelete: Restrict)
+  items           OrderItem[]
+  statusHistory   OrderStatusHistory[]
+  payments        Payment[]
+  invoice         Invoice?
+  invoiceLinks    PartnerInvoiceOrder[]
+  notifications   NotificationLog[]
 
   @@index([status])
   @@index([paymentStatus])
@@ -362,29 +389,29 @@ model Invoice {
 }
 
 model PartnerInvoice {
-  id          String   @id @default(cuid())
-  invoiceNo   String   @unique
-  partnerId   String
-  periodStart DateTime
-  periodEnd   DateTime
-  subtotal    Int
-  discount    Int      @default(0)
+  id            String   @id @default(cuid())
+  invoiceNo     String   @unique
+  partnerId     String
+  periodStart   DateTime
+  periodEnd     DateTime
+  subtotal      Int
+  discount      Int      @default(0)
   // Jenis diskon invoice: PERCENT (discountValue = persen) atau FIXED
   // (discountValue = rupiah). Null untuk invoice lama yang selalu nominal.
   discountType  String?
   discountValue Int      @default(0)
-  total       Int
-  paidAmount  Int      @default(0)
-  status      String   @default("UNPAID") // UNPAID | PARTIAL | PAID | VOID
-  issuedAt    DateTime @default(now())
-  dueAt       DateTime
-  notes       String?
+  total         Int
+  paidAmount    Int      @default(0)
+  status        String   @default("UNPAID") // UNPAID | PARTIAL | PAID | VOID
+  issuedAt      DateTime @default(now())
+  dueAt         DateTime
+  notes         String?
   // immutable snapshot of the document payload (partner identity, business
   // header, order lines) so re-downloads stay identical even after the partner,
   // settings, or order items change — and after a VOID releases the lines
-  snapshot    String?
-  createdById String
-  createdAt   DateTime @default(now())
+  snapshot      String?
+  createdById   String
+  createdAt     DateTime @default(now())
 
   partner   Partner               @relation(fields: [partnerId], references: [id])
   createdBy User                  @relation(fields: [createdById], references: [id])
@@ -472,19 +499,23 @@ model IntakeBatch {
 }
 
 model IntakeItem {
-  id         String  @id @default(cuid())
-  batchId    String
-  categoryId String?
-  itemName   String
-  quantity   Float
-  unit       String  @default("pcs")
-  weightKg   Float?
-  condition  String?
-  note       String?
+  legacyReserved Boolean @default(false)
+  orderId        String?
+  order          Order?  @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  id             String  @id @default(cuid())
+  batchId        String
+  categoryId     String?
+  itemName       String
+  quantity       Float
+  unit           String  @default("pcs")
+  weightKg       Float?
+  condition      String?
+  note           String?
 
   batch    IntakeBatch   @relation(fields: [batchId], references: [id], onDelete: Cascade)
   category ItemCategory? @relation(fields: [categoryId], references: [id])
 
+  @@index([orderId])
   @@index([batchId])
   @@index([categoryId])
 }
@@ -550,22 +581,22 @@ model ReconciliationAdjustment {
 // ---------------------------------------------------------------- messaging
 
 model NotificationLog {
-  gatewayOutbox GatewayOutbox?
-  id                String    @id @default(cuid())
+  gatewayOutbox     GatewayOutbox?
+  id                String         @id @default(cuid())
   orderId           String?
   partnerId         String?
-  channel           String    @default("WHATSAPP")
+  channel           String         @default("WHATSAPP")
   event             String // ORDER_RECEIVED | STATUS_CHANGED | READY | DELIVERING | COMPLETED | PAYMENT_REMINDER | INVOICE | PARTNER_INVOICE
   recipient         String
   message           String
-  status            String    @default("PENDING") // PENDING | SENT | FAILED | SIMULATED
+  status            String         @default("PENDING") // PENDING | SENT | FAILED | SIMULATED
   providerMessageId String?
   error             String?
-  attempts          Int       @default(0)
-  dedupeKey         String    @unique
+  attempts          Int            @default(0)
+  dedupeKey         String         @unique
   sentAt            DateTime?
   createdById       String?
-  createdAt         DateTime  @default(now())
+  createdAt         DateTime       @default(now())
 
   // Message history is operational evidence: keep the row and detach it from a
   // deleted order instead of losing the delivery log.
@@ -631,13 +662,14 @@ model Counter {
 
 // Durable gateway work. UNKNOWN is also the crash-safe claim state; never retry it.
 model GatewayOutbox {
-  id String @id @default(cuid())
-  notificationId String @unique
-  notification NotificationLog @relation(fields: [notificationId], references: [id], onDelete: Restrict)
-  idempotencyKey String @unique
-  status String @default("PENDING")
+  id               String          @id @default(cuid())
+  notificationId   String          @unique
+  notification     NotificationLog @relation(fields: [notificationId], references: [id], onDelete: Restrict)
+  idempotencyKey   String          @unique
+  status           String          @default("PENDING")
   gatewayMessageId String?
-  checkedAt DateTime?
-  createdAt DateTime @default(now())
+  checkedAt        DateTime?
+  createdAt        DateTime        @default(now())
+
   @@index([status, createdAt])
 }

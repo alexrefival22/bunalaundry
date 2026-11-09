@@ -1,3 +1,4 @@
+import { groupInvoiceOrders } from "./partner-invoice-groups";
 import { PDFDocument, StandardFonts, rgb, type RGB } from "pdf-lib";
 import { formatDate, formatIDR, formatQty } from "./format";
 import {
@@ -203,7 +204,12 @@ export async function renderPartnerInvoicePdf(input: PartnerInvoicePdfInput): Pr
 
   drawTableHeader();
 
-  for (const order of orders) {
+  for (const group of groupInvoiceOrders(orders)) {
+    const headingLines = wrapText(group.name.toUpperCase(), bold, 9, CONTENT_WIDTH - 16);
+    ensure(headingLines.length * 13 + 55);
+    headingLines.forEach((line) => { drawAt(cursor.page, line, itemX, cursor.y, 9, bold, accent); cursor.y -= 13; });
+    cursor.y -= 4;
+    for (const order of group.orders) {
     const info = `${formatDate(order.receivedAt)} · total ${formatIDR(order.total)} · dibayar ${formatIDR(order.paidAmount)}`;
     const infoLines = wrapText(info, regular, 7, itemWidth + 90);
     const blockHeight = 11 + infoLines.length * 8.5;
@@ -284,6 +290,13 @@ export async function renderPartnerInvoicePdf(input: PartnerInvoicePdfInput): Pr
 
     hairline(cursor.y, rgb(0.92, 0.93, 0.95));
     cursor.y -= 12;
+  }
+
+    const subtotalLines = wrapText(`Subtotal ${group.name}`, bold, 8, CONTENT_WIDTH - 130);
+    ensure(subtotalLines.length * 12 + 15);
+    drawRightAt(cursor.page, formatIDR(group.subtotal), amountRight, cursor.y, 8, bold);
+    subtotalLines.forEach((line) => { drawAt(cursor.page, line, itemX, cursor.y, 8, bold); cursor.y -= 12; });
+    cursor.y -= 8;
   }
 
   // ---------------------------------------------------------------- ringkasan nominal

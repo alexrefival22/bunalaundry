@@ -14,7 +14,7 @@ import {
   type PartnerItemDraft,
 } from "./partner-item-editor";
 
-export type PartnerOptionLite = { id: string; name: string; code: string };
+export type PartnerOptionLite = { id: string; name: string; code: string; itemTypes?: { id: string; name: string }[] };
 
 /** Form intake: mencatat laundry mentah yang diterima dari partner. */
 export function IntakeForm({
@@ -81,7 +81,7 @@ export function IntakeForm({
           <Select
             id="intake-partner"
             value={partnerId}
-            onChange={(event) => setPartnerId(event.target.value)}
+            onChange={(event) => { setPartnerId(event.target.value); setItems([emptyPartnerItem()]); }}
             required
           >
             <option value="">Pilih partner…</option>
@@ -122,7 +122,8 @@ export function IntakeForm({
         </Field>
       </FormGrid>
 
-      <PartnerItemEditor items={items} onChange={setItems} showWeight />
+      <PartnerItemEditor items={items} onChange={setItems} showWeight itemNames={partners.find((p) => p.id === partnerId)?.itemTypes?.map((row) => row.name) ?? []} />
+      <p className="hint">Kelola jenis barang melalui Partner → Barang & kategori. Daftar barang mengikuti partner yang dipilih.</p>
 
       <div className="flex justify-end gap-2 pt-1">
         {onCancel ? (

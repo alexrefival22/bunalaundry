@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog, Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { api } from "@/lib/http";
+import { PartnerCatalog } from "./partner-catalog";
 import { PartnerForm, type PartnerFormValues } from "./partner-form";
 
 /** Aksi per baris: ubah data dan aktif/nonaktifkan partner. */
@@ -19,6 +20,7 @@ export function PartnerActions({
 }) {
   const router = useRouter();
   const { success, error: toastError } = useToast();
+  const [catalogOpen, setCatalogOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [toggleOpen, setToggleOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -42,6 +44,8 @@ export function PartnerActions({
 
   return (
     <div className="flex items-center justify-end gap-1">
+      <Button variant="secondary" size="sm" onClick={() => setCatalogOpen(true)}>Barang & kategori</Button>
+      <Modal open={catalogOpen} onClose={() => setCatalogOpen(false)} title={`Barang & kategori · ${partner.name}`} size="lg"><PartnerCatalog partnerId={partner.id} /></Modal>
       <Button
         variant="ghost"
         size="sm"

@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/ui/page-header";
 import { requirePermission } from "@/lib/auth";
 import { customerOptions } from "@/lib/customers";
@@ -28,17 +29,12 @@ export default async function NewOrderPage({ searchParams }: SearchParams) {
     params.intakeBatchId ? getIntakeBatch(params.intakeBatchId) : Promise.resolve(null),
   ]);
 
-  // Prefill dari batch intake: sisa barang yang belum dikirim menjadi baris item.
-  const prefillItems: OrderPrefillItem[] =
-    batch?.lines
-      .filter((line) => line.outstandingQty > 0)
-      .map((line) => ({
-        itemName: line.itemName,
-        unit: line.unit,
-        quantity: line.outstandingQty,
-        categoryId: line.categoryId,
-        weightKg: line.weightKg,
-      })) ?? [];
+  if (params.intakeBatchId && !batch) notFound();
+
+  const prefillItems: OrderPrefillItem[] = batch?.batch.items.map((item) => ({
+    id: item.id, itemName: item.itemName, unit: item.unit, quantity: item.quantity,
+    categoryId: item.categoryId, weightKg: item.weightKg, assigned: Boolean(item.orderId) || item.legacyReserved, legacyReserved: item.legacyReserved, note: item.note,
+  })) ?? [];
 
   const partnerId = batch?.batch.partnerId ?? params.partnerId ?? "";
 

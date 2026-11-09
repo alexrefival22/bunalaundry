@@ -1,3 +1,4 @@
+import { groupInvoiceOrders } from "@/lib/partner-invoice-groups";
 import { Fragment } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableWrap, Td, Th } from "@/components/ui/table";
@@ -105,7 +106,9 @@ export function PartnerInvoiceDocument({
             </tr>
           </thead>
           <tbody>
-            {orders.map((order) => (
+            {groupInvoiceOrders(orders).map((group) => <Fragment key={group.name}>
+              <tr><Td colSpan={6} className="font-semibold uppercase">{group.name}</Td></tr>
+              {group.orders.map((order) => (
               <Fragment key={order.id}>
                 <tr style={{ backgroundColor: "rgb(var(--surface-muted))" }}>
                   <Td colSpan={5}>
@@ -168,6 +171,8 @@ export function PartnerInvoiceDocument({
                 ))}
               </Fragment>
             ))}
+              <tr><Td colSpan={5} className="font-semibold">Subtotal {group.name}</Td><Td align="right" className="font-semibold tabular-nums">{formatIDR(group.subtotal)}</Td></tr>
+            </Fragment>)}
           </tbody>
         </Table>
       </TableWrap>

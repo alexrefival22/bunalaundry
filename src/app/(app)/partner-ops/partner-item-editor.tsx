@@ -87,10 +87,12 @@ export function PartnerItemEditor({
   items,
   onChange,
   showWeight = false,
+  itemNames,
 }: {
   items: PartnerItemDraft[];
   onChange: (items: PartnerItemDraft[]) => void;
   showWeight?: boolean;
+  itemNames?: string[];
 }) {
   function update(index: number, patch: Partial<PartnerItemDraft>) {
     onChange(items.map((item, position) => (position === index ? { ...item, ...patch } : item)));
@@ -123,14 +125,14 @@ export function PartnerItemEditor({
             className="grid gap-2 rounded-lg border p-3 sm:grid-cols-12"
             style={{ borderColor: "rgb(var(--border))" }}
           >
-            <Input
+            {itemNames ? <Select className="sm:col-span-4" aria-label={`Nama item baris ${index + 1}`} value={item.itemName} onChange={(event) => update(index, { itemName: event.target.value })}><option value="">{itemNames.length ? "Pilih jenis barang…" : "Belum ada jenis barang"}</option>{itemNames.map((name) => <option key={name} value={name}>{name}</option>)}</Select> : <Input
               className="sm:col-span-4"
               placeholder="Nama item (mis. Sprei)"
               value={item.itemName}
               onChange={(event) => update(index, { itemName: event.target.value })}
               maxLength={140}
               aria-label={`Nama item baris ${index + 1}`}
-            />
+            />}
             <Input
               className="sm:col-span-2"
               type="number"

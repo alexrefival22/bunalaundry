@@ -207,7 +207,7 @@ describe("buildPartnerInvoiceSnapshot", () => {
       discountValue: 50_000,
     });
     expect(snapshot.orders).toHaveLength(1);
-    expect(snapshot.orders[0]).toEqual(SNAPSHOT_ORDER);
+    expect(snapshot.orders[0]).toEqual({ ...SNAPSHOT_ORDER, serviceCategoryName: null });
   });
 
   it("menyimpan jenis dan nilai mentah diskon persen pada snapshot", () => {

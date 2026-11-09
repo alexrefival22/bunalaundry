@@ -361,6 +361,8 @@ export type IntakeBatchDetail = {
       quantity: number;
       unit: string;
       weightKg: number | null;
+      orderId: string | null;
+      legacyReserved: boolean;
       condition: string | null;
       note: string | null;
     }[];
@@ -416,6 +418,8 @@ export async function getIntakeBatch(id: string): Promise<IntakeBatchDetail | nu
           quantity: true,
           unit: true,
           weightKg: true,
+          orderId: true,
+          legacyReserved: true,
           condition: true,
           note: true,
         },
@@ -749,6 +753,9 @@ export async function createIntake(
   const items = input.items.map(normaliseItem);
   assertPositiveQuantities(items);
   await assertCategories(items);
+  const names = await prisma.partnerItemType.findMany({ where: { partnerId: partner.id, active: true }, select: { name: true } });
+  const allowedNames = new Set(names.map((row) => row.name));
+  if (items.some((item) => !allowedNames.has(item.itemName))) throw new ApiError(422, "Pilih jenis barang aktif yang terdaftar pada partner ini.");
 
   const settings = await getSettings();
   const prefixes: DocPrefixes = docPrefixes(settings);

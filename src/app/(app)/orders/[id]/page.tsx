@@ -56,6 +56,7 @@ export default async function OrderDetailPage({ params }: Params) {
 
   return (
     <>
+      {order.serviceCategoryName && <p className="mb-2 text-sm font-semibold">Kategori layanan: {order.serviceCategoryName}</p>}
       <PageHeader
         title={order.orderNo}
         description={
@@ -97,6 +98,7 @@ export default async function OrderDetailPage({ params }: Params) {
           </div>
         }
       />
+      {order.intakeItems.length > 0 && <Card className="mb-4"><CardHeader title="List barang" description="Barang dari batch intake yang termasuk dalam pesanan ini." /><CardBody><TableWrap><Table><thead><tr><Th>Barang</Th><Th>Jumlah</Th><Th>Berat</Th><Th>Catatan</Th></tr></thead><tbody>{order.intakeItems.map((item) => <tr key={item.id}><Td>{item.itemName}</Td><Td>{formatQty(item.quantity)} {item.unit}</Td><Td>{item.weightKg == null ? "–" : formatQty(item.weightKg) + " kg"}</Td><Td>{item.note || "–"}</Td></tr>)}</tbody></Table></TableWrap></CardBody></Card>}
 
       {order.status === "CANCELLED" ? (
         <div

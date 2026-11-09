@@ -220,6 +220,8 @@ const orderBase = {
 export const orderCreateSchema = z
   .object({
     type: z.enum(["RETAIL", "PARTNER"]).default("RETAIL"),
+    serviceCategoryId: z.string().trim().min(1).optional().nullable(),
+    intakeItemIds: z.array(z.string().trim().min(1)).max(1000).default([]),
     // Opsional: tautkan pesanan ke batch intake partner asal barang.
     intakeBatchId: z.string().trim().max(40).optional().nullable(),
     sendNotification: z.boolean().default(true),

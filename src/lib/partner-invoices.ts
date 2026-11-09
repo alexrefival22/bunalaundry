@@ -132,6 +132,7 @@ export type PartnerInvoiceLineItem = {
 /** Satu baris pesanan pada dokumen invoice partner. */
 export type PartnerInvoiceSnapshotOrder = {
   orderId: string;
+  serviceCategoryName?: string | null;
   orderNo: string;
   receivedAt: string;
   status: string;
@@ -214,6 +215,7 @@ export function buildPartnerInvoiceSnapshot(params: {
     },
     orders: params.orders.map((order) => ({
       orderId: order.orderId,
+      serviceCategoryName: order.serviceCategoryName ?? null,
       orderNo: order.orderNo,
       receivedAt: order.receivedAt,
       status: order.status,
@@ -450,6 +452,10 @@ export type BillableOrder = {
   paidAmount: number;
   dueAmount: number;
   itemCount: number;
+  intakeBatchId: string | null;
+  receiptNo: string | null;
+  serviceCategoryId: string | null;
+  serviceCategoryName: string | null;
 };
 
 /** Pesanan partner yang belum lunas dan belum pernah masuk invoice mana pun. */
@@ -460,7 +466,10 @@ export async function billableOrders(partnerId: string, from: Date, to: Date): P
       status: { not: "CANCELLED" },
       dueAmount: { gt: 0 },
       invoiceLinks: { none: {} },
-      receivedAt: { gte: from, lte: to },
+      OR: [
+        { intakeBatchId: null, receivedAt: { gte: from, lte: to } },
+        { intakeBatch: { receivedAt: { gte: from, lte: to } } },
+      ],
     },
     orderBy: { receivedAt: "asc" },
     select: {
@@ -472,6 +481,10 @@ export async function billableOrders(partnerId: string, from: Date, to: Date): P
       total: true,
       paidAmount: true,
       dueAmount: true,
+      intakeBatchId: true,
+      intakeBatch: { select: { receiptNo: true } },
+      serviceCategoryId: true,
+      serviceCategoryName: true,
       _count: { select: { items: true } },
     },
   });
@@ -486,14 +499,18 @@ export async function billableOrders(partnerId: string, from: Date, to: Date): P
     paidAmount: order.paidAmount,
     dueAmount: order.dueAmount,
     itemCount: order._count.items,
+    intakeBatchId: order.intakeBatchId,
+    receiptNo: order.intakeBatch?.receiptNo ?? null,
+    serviceCategoryId: order.serviceCategoryId,
+    serviceCategoryName: order.serviceCategoryName,
   }));
 }
 // ---------------------------------------------------------------- mutations
 
 /**
  * Menerbitkan invoice rekap untuk pesanan partner yang belum ditagihkan.
- * Bila `orderIds` dikirim, hanya pesanan itu yang dipakai (periode tetap
- * dicatat sebagai rentang dokumen).
+ * Bila `orderIds` dikirim, hanya pesanan itu yang dipakai. Periode mengikuti
+ * tanggal batch intake, atau tanggal pesanan untuk pesanan tanpa batch.
  */
 export async function createPartnerInvoice(
   input: PartnerInvoiceInput,
@@ -547,14 +564,17 @@ export async function createPartnerInvoice(
           status: { not: "CANCELLED" },
           dueAmount: { gt: 0 },
           invoiceLinks: { none: {} },
-          ...(selectedIds.length > 0
-            ? { id: { in: selectedIds } }
-            : { receivedAt: { gte: periodStart, lte: periodEnd } }),
+          ...(selectedIds.length > 0 ? { id: { in: selectedIds } } : {}),
+          OR: [
+            { intakeBatchId: null, receivedAt: { gte: periodStart, lte: periodEnd } },
+            { intakeBatch: { receivedAt: { gte: periodStart, lte: periodEnd } } },
+          ],
         },
         orderBy: { receivedAt: "asc" },
         select: {
           id: true,
           orderNo: true,
+          serviceCategoryName: true,
           receivedAt: true,
           status: true,
           paymentStatus: true,
@@ -625,6 +645,7 @@ export async function createPartnerInvoice(
         // invoice sama dengan tampilan layar saat diterbitkan.
         snapshotOrders.push({
           orderId: order.id,
+          serviceCategoryName: order.serviceCategoryName,
           orderNo: order.orderNo,
           receivedAt: order.receivedAt.toISOString(),
           status: order.status,
@@ -962,6 +983,7 @@ export type PartnerInvoiceDetail = {
   };
   orders: {
     id: string;
+    serviceCategoryName?: string | null;
     orderNo: string;
     receivedAt: Date;
     status: string;
@@ -1014,6 +1036,7 @@ export async function getPartnerInvoice(id: string): Promise<PartnerInvoiceDetai
             select: {
               id: true,
               orderNo: true,
+              serviceCategoryName: true,
               receivedAt: true,
               status: true,
               paymentStatus: true,
@@ -1083,6 +1106,7 @@ export async function getPartnerInvoice(id: string): Promise<PartnerInvoiceDetai
     orders: snapshot
       ? snapshot.orders.map((order) => ({
           id: order.orderId,
+          serviceCategoryName: order.serviceCategoryName ?? null,
           orderNo: order.orderNo,
           receivedAt: new Date(order.receivedAt),
           status: order.status,
@@ -1095,6 +1119,7 @@ export async function getPartnerInvoice(id: string): Promise<PartnerInvoiceDetai
         }))
       : invoice.orders.map((link) => ({
           id: link.order.id,
+          serviceCategoryName: link.order.serviceCategoryName ?? null,
           orderNo: link.order.orderNo,
           receivedAt: link.order.receivedAt,
           status: link.order.status,

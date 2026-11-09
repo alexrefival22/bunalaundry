@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,10 @@ type BillableOrder = {
   paidAmount: number;
   dueAmount: number;
   itemCount: number;
+  intakeBatchId: string | null;
+  receiptNo: string | null;
+  serviceCategoryId: string | null;
+  serviceCategoryName: string | null;
 };
 
 /** Form penerbitan invoice rekap partner dari pesanan yang belum ditagihkan. */
@@ -43,22 +47,29 @@ export function PartnerInvoiceForm({
   const [discountInput, setDiscountInput] = useState("");
   const [notes, setNotes] = useState("");
   const [orders, setOrders] = useState<BillableOrder[]>([]);
+  const [batchFilter, setBatchFilter] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const loadSequence = useRef(0);
   const loadOrders = useCallback(async () => {
+    const sequence = ++loadSequence.current;
     if (!partnerId || !periodStart || !periodEnd) {
       setOrders([]);
       setSelected([]);
+      setLoading(false); setLoaded(false);
       return;
     }
     setLoading(true);
+    setLoaded(false); setOrders([]); setSelected([]); setBatchFilter(""); setCategoryFilter("");
     const result = await api.get<{ orders: BillableOrder[] }>(
       `/api/partner-invoices/billable?partnerId=${partnerId}&from=${periodStart}&to=${periodEnd}`,
     );
+    if (sequence !== loadSequence.current) return;
     setLoading(false);
     setLoaded(true);
     if (!result.ok) {
@@ -67,15 +78,16 @@ export function PartnerInvoiceForm({
     }
     const rows = result.data?.orders ?? [];
     setOrders(rows);
-    setSelected(rows.map((order) => order.id));
+    setSelected([]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [partnerId, periodStart, periodEnd]);
 
   useEffect(() => {
     const timer = setTimeout(() => void loadOrders(), 300);
-    return () => clearTimeout(timer);
+    return () => { clearTimeout(timer); loadSequence.current++; };
   }, [loadOrders]);
 
+  const visible = orders.filter((order) => (!batchFilter || (order.intakeBatchId ?? "legacy") === batchFilter) && (!categoryFilter || (order.serviceCategoryId ?? "legacy") === categoryFilter));
   const chosen = orders.filter((order) => selected.includes(order.id));
   // Tanpa jenis diskon berarti tidak ada potongan; nilai yang tertinggal di
   // input diabaikan supaya memilih "Tanpa diskon" benar-benar menghapus diskon.
@@ -159,7 +171,7 @@ export function PartnerInvoiceForm({
 
       <FormGrid>
         <Field label="Partner" htmlFor="pinv-partner" required>
-          <Select id="pinv-partner" value={partnerId} onChange={(event) => setPartnerId(event.target.value)} required>
+          <Select id="pinv-partner" value={partnerId} onChange={(event) => { setPartnerId(event.target.value); setOrders([]); setSelected([]); setLoaded(false); }} required>
             <option value="">Pilih partner…</option>
             {partners.map((partner) => (
               <option key={partner.id} value={partner.id}>
@@ -206,7 +218,7 @@ export function PartnerInvoiceForm({
             id="pinv-start"
             type="date"
             value={periodStart}
-            onChange={(event) => setPeriodStart(event.target.value)}
+            onChange={(event) => { setPeriodStart(event.target.value); setOrders([]); setSelected([]); setLoaded(false); }}
             required
           />
         </Field>
@@ -215,12 +227,17 @@ export function PartnerInvoiceForm({
             id="pinv-end"
             type="date"
             value={periodEnd}
-            onChange={(event) => setPeriodEnd(event.target.value)}
+            onChange={(event) => { setPeriodEnd(event.target.value); setOrders([]); setSelected([]); setLoaded(false); }}
             required
           />
         </Field>
       </FormGrid>
 
+      <FormGrid>
+        <Field label="Batch intake" htmlFor="pinv-batch"><Select id="pinv-batch" value={batchFilter} onChange={(event) => { setBatchFilter(event.target.value); setCategoryFilter(""); }}><option value="">Semua batch dalam periode</option>{Array.from(new Map(orders.map((order) => [order.intakeBatchId ?? "legacy", order.receiptNo ?? "Tanpa batch (pesanan lama)"]))).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</Select></Field>
+        <Field label="Kategori layanan" htmlFor="pinv-category"><Select id="pinv-category" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}><option value="">Semua kategori</option>{Array.from(new Map(orders.filter((order) => !batchFilter || (order.intakeBatchId ?? "legacy") === batchFilter).map((order) => [order.serviceCategoryId ?? "legacy", order.serviceCategoryName ?? "Tanpa kategori (pesanan lama)"]))).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</Select></Field>
+      </FormGrid>
+      <p className="hint">Pilih batch dan kategori, lalu centang pesanan atau klik Pilih semua. Pilihan sebelumnya tetap tersimpan saat berpindah kategori.</p>
       <div className="space-y-2 rounded-lg border p-3" style={{ borderColor: "rgb(var(--border))" }}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-medium">
@@ -234,8 +251,8 @@ export function PartnerInvoiceForm({
               variant="secondary"
               size="sm"
               type="button"
-              onClick={() => setSelected(orders.map((order) => order.id))}
-              disabled={orders.length === 0}
+              onClick={() => setSelected((ids) => [...new Set([...ids, ...visible.map((order) => order.id)])])}
+              disabled={loading || orders.length === 0}
             >
               Pilih semua
             </Button>
@@ -263,7 +280,7 @@ export function PartnerInvoiceForm({
                 : "Pilih partner dan periode untuk memuat pesanan."}
             </p>
           ) : (
-            orders.map((order) => (
+            visible.map((order) => (
               <label
                 key={order.id}
                 className="flex cursor-pointer items-center justify-between gap-3 rounded-lg px-2 py-1.5 hover:bg-[rgb(var(--surface-muted))]"
@@ -273,7 +290,7 @@ export function PartnerInvoiceForm({
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-medium">{order.orderNo}</span>
                     <span className="block text-xs text-muted">
-                      {formatDate(order.receivedAt)} · {formatNumber(order.itemCount)} item
+                      {order.serviceCategoryName ?? "Tanpa kategori"} · {order.receiptNo ?? "Tanpa batch"} · {formatDate(order.receivedAt)} · {formatNumber(order.itemCount)} item
                     </span>
                   </span>
                 </span>
@@ -326,7 +343,7 @@ export function PartnerInvoiceForm({
             Batal
           </Button>
         ) : null}
-        <Button type="submit" loading={saving} disabled={chosen.length === 0}>
+        <Button type="submit" loading={saving} disabled={loading || !chosen.length}>
           Terbitkan invoice
         </Button>
       </div>

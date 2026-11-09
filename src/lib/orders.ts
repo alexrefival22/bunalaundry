@@ -161,6 +161,7 @@ function priceOrder(params: {
       unitPrice: item.unitPrice,
       discount: item.discount,
       note: item.note,
+      weightKg: item.weightKg,
       treatments: item.treatments.map((treatment) => ({
         treatmentId: treatment.treatmentId ?? null,
         name: treatment.name,
@@ -233,6 +234,7 @@ export const orderInclude = {
   customer: true,
   partner: true,
   createdBy: { select: { id: true, name: true } },
+  intakeItems: true,
   items: { include: { treatments: true } },
   statusHistory: {
     include: { changedBy: { select: { id: true, name: true } } },
@@ -319,6 +321,12 @@ export async function createOrder(
         intakeBatchId = batch.id;
       }
 
+      const category = input.serviceCategoryId ? await tx.partnerServiceCategory.findFirst({ where: { id: input.serviceCategoryId, partnerId: partnerId ?? "", active: true } }) : null;
+      if (input.serviceCategoryId && !category) throw new ApiError(422, "Kategori layanan bukan milik partner ini atau sudah nonaktif.");
+      if (intakeBatchId && !category) throw new ApiError(422, "Pilih kategori layanan untuk pesanan intake.");
+      if (!intakeBatchId && input.intakeItemIds.length) throw new ApiError(422, "Barang harus berasal dari batch intake.");
+      if (intakeBatchId && (!input.intakeItemIds.length || new Set(input.intakeItemIds).size !== input.intakeItemIds.length)) throw new ApiError(422, "Pilih minimal satu barang tanpa duplikasi.");
+
       const items = await resolvePrices(tx, {
         partnerId,
         items: input.items,
@@ -361,6 +369,8 @@ export async function createOrder(
           customerId,
           partnerId,
           intakeBatchId,
+          serviceCategoryId: category?.id ?? null,
+          serviceCategoryName: category?.name ?? null,
           status: "RECEIVED",
           paymentStatus: paymentStatusFor(totals.total, 0),
           receivedAt: new Date(),
@@ -411,6 +421,15 @@ export async function createOrder(
           },
         },
       });
+
+      if (intakeBatchId) {
+        // Conditional row updates serialize concurrent claims; a mismatch rolls back the whole order.
+        const claimed = await tx.intakeItem.updateMany({
+          where: { id: { in: input.intakeItemIds }, batchId: intakeBatchId, orderId: null, legacyReserved: false },
+          data: { orderId: order.id },
+        });
+        if (claimed.count !== input.intakeItemIds.length) throw new ApiError(409, "Sebagian barang sudah masuk pesanan lain atau bukan milik batch ini. Muat ulang daftar barang.");
+      }
 
       if (input.advancePayment && input.advancePayment.amount > 0) {
         await createPaymentRecord(tx, {

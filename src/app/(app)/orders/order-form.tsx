@@ -21,10 +21,14 @@ import {
 
 export type CustomerOption = { id: string; code: string; name: string; phone: string | null };
 
-export type PartnerOption = { id: string; name: string; code: string };
+export type PartnerOption = { id: string; name: string; code: string; serviceCategories?: { id: string; name: string }[] };
 
 /** Baris item hasil prefill dari batch intake partner. */
 export type OrderPrefillItem = {
+  id: string;
+  assigned: boolean;
+  legacyReserved?: boolean;
+  note?: string | null;
   itemName: string;
   unit: string;
   quantity: number;
@@ -43,62 +47,6 @@ export type OrderPrefill = {
 type OrderType = "RETAIL" | "PARTNER";
 
 type Totals = ReturnType<typeof computeOrderTotals>;
-
-/** Satuan intake berupa teks bebas, jadi dinormalkan ke satuan katalog pesanan. */
-const UNIT_ALIASES: Record<string, string> = {
-  KG: "KG",
-  KILOGRAM: "KG",
-  KILO: "KG",
-  PCS: "PCS",
-  PC: "PCS",
-  PIECE: "PCS",
-  PAIR: "PAIR",
-  PASANG: "PAIR",
-  SET: "SET",
-  METER: "METER",
-  M: "METER",
-};
-
-/**
- * Mengubah baris sisa intake menjadi draft item pesanan. Nama item dicocokkan ke
- * layanan katalog; bila tidak ada yang cocok, operator memilih layanannya sendiri
- * (nama item asal tetap disimpan sebagai catatan baris).
- */
-function draftFromPrefill(
-  row: OrderPrefillItem,
-  services: ServiceOption[],
-  overrides: Record<string, number>,
-  key: string,
-): ItemDraft {
-  const draft = newItemDraft(key);
-  const name = row.itemName.trim();
-  const match = services.find((service) => service.name.trim().toLowerCase() === name.toLowerCase());
-  const unit = UNIT_ALIASES[row.unit.trim().toUpperCase()] ?? "PCS";
-  // Berat hasil timbangan intake dibawa apa adanya; item tanpa timbangan dibiarkan kosong.
-  const weightKg = row.weightKg === null || row.weightKg === undefined ? "" : String(row.weightKg);
-
-  if (match) {
-    return {
-      ...draft,
-      serviceId: match.id,
-      serviceName: match.name,
-      serviceUnit: match.unit,
-      quantity: String(row.quantity),
-      unitPrice: String(overrides[match.id] ?? match.price),
-      weightKg,
-    };
-  }
-
-  return {
-    ...draft,
-    serviceName: name,
-    serviceUnit: unit,
-    quantity: String(row.quantity),
-    unitPrice: "0",
-    weightKg,
-    note: name,
-  };
-}
 
 export function OrderForm({
   customers,
@@ -139,12 +87,9 @@ export function OrderForm({
    */
   const extraItemSequence = useRef(0);
 
-  const [items, setItems] = useState<ItemDraft[]>(() => {
-    const rows = prefill?.items ?? [];
-    if (rows.length === 0) return [newItemDraft("item-1")];
-    const overrides = prefill?.partnerId ? partnerPrices[prefill.partnerId] ?? {} : {};
-    return rows.map((row, index) => draftFromPrefill(row, services, overrides, `item-${index + 1}`));
-  });
+  const [items, setItems] = useState<ItemDraft[]>([newItemDraft("item-1")]);
+  const [serviceCategoryId, setServiceCategoryId] = useState("");
+  const [intakeItemIds, setIntakeItemIds] = useState<string[]>([]);
   const [discountType, setDiscountType] = useState<"" | "PERCENT" | "FIXED">("");
   const [discountValue, setDiscountValue] = useState("0");
   const [discountReason, setDiscountReason] = useState("");
@@ -213,13 +158,15 @@ export function OrderForm({
   }
 
   function changeOrderType(next: OrderType) {
-    if (next === orderType) return;
+    if (prefill?.intakeBatchId || next === orderType) return;
     setOrderType(next);
     setItems((current) => repriced(current, next === "PARTNER" ? partnerId : ""));
   }
 
   function changePartner(next: string) {
+    if (prefill?.intakeBatchId) return;
     setPartnerId(next);
+    setServiceCategoryId("");
     setItems((current) => repriced(current, next));
   }
 
@@ -259,12 +206,15 @@ export function OrderForm({
       return;
     }
 
+    if (prefill?.intakeBatchId && (!serviceCategoryId || !intakeItemIds.length)) { setError("Pilih kategori layanan dan minimal satu barang intake."); return; }
     setSaving(true);
     const isRetail = orderType === "RETAIL";
     const payload = {
       type: orderType,
       partnerId: isRetail ? null : partnerId,
       intakeBatchId: prefill?.intakeBatchId ?? null,
+      serviceCategoryId: isRetail ? null : serviceCategoryId || null,
+      intakeItemIds,
       customerId: isRetail && customerMode === "existing" ? customerId : null,
       customerName: isRetail && customerMode === "new" ? customerName.trim() : null,
       customerPhone: isRetail && customerMode === "new" ? customerPhone.trim() : null,
@@ -327,6 +277,7 @@ export function OrderForm({
               <Button
                 size="sm"
                 variant={orderType === "RETAIL" ? "primary" : "secondary"}
+                disabled={Boolean(prefill?.intakeBatchId)}
                 onClick={() => changeOrderType("RETAIL")}
               >
                 Retail
@@ -443,6 +394,7 @@ export function OrderForm({
                 <Field label="Partner" htmlFor="order-partner" required>
                   <Select
                     id="order-partner"
+                    disabled={Boolean(prefill?.intakeBatchId)}
                     value={partnerId}
                     onChange={(event) => changePartner(event.target.value)}
                     required
@@ -455,6 +407,13 @@ export function OrderForm({
                     ))}
                   </Select>
                 </Field>
+                <Field label="Kategori layanan" htmlFor="order-category" required={Boolean(prefill?.intakeBatchId)}>
+                  <Select id="order-category" value={serviceCategoryId} onChange={(event) => setServiceCategoryId(event.target.value)}>
+                    <option value="">Pilih kategori layanan…</option>
+                    {(selectedPartner?.serviceCategories ?? []).map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+                  </Select>
+                </Field>
+                <p className="hint">Kelola kategori melalui Partner → Barang & kategori.</p>
                 <p className="hint">
                   {selectedPartner
                     ? "Harga item otomatis memakai daftar harga partner; bila belum diatur, harga katalog dipakai."
@@ -464,6 +423,10 @@ export function OrderForm({
             </Card>
           )}
 
+          {prefill?.intakeBatchId && <Card><CardHeader title="List barang" description="Pilih seluruh jumlah pada setiap baris. Barang yang sudah dipakai tidak dapat dipilih lagi." /><CardBody className="space-y-3">
+            {(prefill.items ?? []).map((row) => <CheckboxField key={row.id} label={row.itemName} description={`${formatNumber(row.quantity)} ${row.unit} · ${row.weightKg == null ? "Belum ditimbang" : formatNumber(row.weightKg) + " kg"}${row.legacyReserved ? " · Batch lama sudah memiliki pesanan" : row.assigned ? " · Sudah masuk pesanan" : ""}${row.note ? " · " + row.note : ""}`} disabled={row.assigned} checked={intakeItemIds.includes(row.id)} onChange={(event) => setIntakeItemIds((ids) => event.target.checked ? [...ids, row.id] : ids.filter((id) => id !== row.id))} />)}
+            {!(prefill.items ?? []).some((row) => !row.assigned) && <p className="hint">Semua barang sudah masuk pesanan.</p>}
+          </CardBody></Card>}
           <Card>
             <CardHeader
               title="Item pesanan"
