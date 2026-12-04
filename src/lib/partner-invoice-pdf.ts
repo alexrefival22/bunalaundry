@@ -232,7 +232,6 @@ export async function renderPartnerInvoicePdf(input: PartnerInvoicePdfInput): Pr
       color: SOFT,
     });
     drawAt(cursor.page, order.orderNo, itemX, rowY, 8.5, bold);
-    drawRightAt(cursor.page, formatIDR(order.amount), amountRight, rowY, 8.5, bold);
     infoLines.forEach((lineText, index) => {
       drawAt(cursor.page, lineText, itemX, rowY - 10 - index * 8.5, 7, regular, MUTED);
     });
@@ -270,7 +269,10 @@ export async function renderPartnerInvoicePdf(input: PartnerInvoicePdfInput): Pr
       );
       drawRightAt(cursor.page, formatIDR(item.unitPrice), priceRight, itemY, 7.5, regular);
       drawRightAt(cursor.page, item.discount ? `-${formatIDR(item.discount)}` : "-", discountRight, itemY, 7, regular);
-      drawRightAt(cursor.page, formatIDR(item.lineTotal), amountRight, itemY, 7.5, bold);
+      // Jumlah per item = harga baris layanan saja (qty x harga - diskon item);
+      // treatment ditampilkan terpisah di baris bawahnya, subtotal tetap jumlah semua.
+      const itemGross = Math.max(0, Math.round(item.quantity * (item.unitPrice ?? 0)) - (item.discount ?? 0));
+      drawRightAt(cursor.page, formatIDR(itemGross), amountRight, itemY, 7.5, bold);
       cursor.y = itemY - itemHeight - 2;
 
       for (const treatment of item.treatments ?? []) {
